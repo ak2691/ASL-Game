@@ -576,7 +576,6 @@ html[data-theme] .tut-head .tut-title.long { font-size: 22px; }
 .st-storm svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .st-storm polyline { fill: none; stroke: #fff; stroke-width: 1.2; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 6px #9fb0ff); stroke-width: 4px; }
 .st-storm.on { box-shadow: inset 0 0 80px rgba(160, 190, 255, 0.5); }
-.team-card.ally { position: absolute; left: 12px; bottom: 12px; width: min(300px, 45%); padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 88%, transparent); z-index: 3; display: flex; flex-direction: column; gap: 4px; }
 .room-teams { display: flex; gap: 10px; flex-wrap: wrap; }
 .room-team { min-width: 210px; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: 12px; background: var(--sub-alt); border-top: 4px solid var(--you); }
 .room-team.two { border-top-color: var(--foe); }
@@ -1656,59 +1655,42 @@ html .room-seat .room-hp-chip .hp-box input { width: 3.2ch; font-size: 15px; }
 .room-ready.on svg circle { opacity: 1; fill: color-mix(in srgb, currentColor 22%, transparent); }
 .room-ready.away { opacity: 0.6; }
 
-/* 2v2 (Nov 28): the setup card sits high in your half, clear of your teammate's card at the bottom. */
-.duel-side.you:has(> .team-card.ally) .setup-overlay { align-content: start; padding-top: clamp(56px, 12%, 110px); }
-/* Phones in portrait: a compact teammate card (name, HP, status), without the element power row. */
-@media (max-width: 800px) and (orientation: portrait) {
-  .team-card.ally { left: 8px; bottom: 8px; width: min(210px, 56%); padding: 5px 7px; gap: 3px; border-radius: 10px; }
-  .team-card.ally .power-grid { display: none; }
-  html[data-theme] .duel .team-card.ally .hp-bar { height: 16px; }
-  html[data-theme] .duel .team-card.ally .fighter-name { min-height: 0; }
-  .team-card.ally .hp-count { font-size: 11px; }
-}
 html[data-theme] .lobby-card .room-seat, .room-seat { flex-wrap: nowrap; }
 html[data-theme] .room-seat-name, .room-seat-name { overflow: hidden; }
 .room-seat-text { display: block; max-width: 100%; }
 
-/* The teammate's casting inside their card (Nov 28): a small live view of their stroke, and what it is. */
-.ally-view { position: relative; height: 100px; border-radius: 8px; overflow: hidden; background: radial-gradient(ellipse at center, var(--sub-alt), var(--bg) 75%); }
-.ally-view .ally-cast { position: absolute; left: 6px; bottom: 4px; font-family: var(--title, inherit); font-size: 14px; -webkit-text-stroke: 3px #15132e; paint-order: stroke fill; white-space: nowrap; }
-.ally-view .ally-cast small { font-size: 12px; color: #fffaf0; }
-@media (max-width: 800px) and (orientation: portrait) {
-  .ally-view { height: 78px; }
-  .ally-view .ally-cast { font-size: 12px; }
-}
-.ally-view .enemy-canvas path { vector-effect: non-scaling-stroke; stroke-width: 4px; }
-.ally-view .enemy-canvas { position: absolute; inset: 0; top: 0; bottom: 0; width: 100%; height: 100%; margin: 0; }
-.ally-view .enemy-canvas svg { width: 100%; height: 100%; display: block; }
-
-/* Teammate card on phones (Nov 28; landscape too, any screen under 500 px tall): compact and slightly see-through, at the bottom left of your half
-   like the desktop card. Name and HP on one line, then their drawing (height: the "Teammate view" setting). */
-.ally-minis { display: none; }
+/* The teammate card (Nov 28; one design everywhere since then, desktop took the phone's): compact and slightly
+   see-through, at the bottom left of your half. Name and HP on one line, then their drawing (height: the
+   "Teammate view" setting). It sits under your own drawing (seeing what you draw comes first). */
+.ally-minis { display: flex; flex-direction: column; gap: 6px; position: absolute; left: 12px; bottom: 12px; width: min(40%, 220px); z-index: 1; }
+/* The camera is mirrored; mirroring the box would put video and drawing in one layer, so here the video and the
+   drawing are mirrored on their own: the card sits between them (over your video, under your drawing). */
+.duel-side.you:has(> .ally-minis) > .camera { transform: none; }
+.duel-side.you:has(> .ally-minis) > .camera video { transform: scaleX(-1); }
+.duel-side.you:has(> .ally-minis) > .camera canvas { position: absolute; z-index: 2; transform: scaleX(-1); }
+.ally-mini { position: relative; padding: 5px 8px 8px; border-radius: 10px; background: color-mix(in srgb, var(--bg) 78%, transparent); overflow: hidden; }
+.ally-mini.out { filter: grayscale(1); opacity: 0.6; }
+.ally-mini.targeted { box-shadow: inset 0 0 0 3px var(--aim, var(--you)); }
+.am-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; font-family: var(--title, inherit); font-size: 15px; }
+.am-name { min-width: 0; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-hp { flex: none; margin-left: auto; color: var(--you); }
+.am-hp small { font-size: 11px; opacity: 0.8; color: #fffaf0; }
+.am-view { position: relative; height: calc(var(--ally-h, 72px) * 1.3); margin-top: 4px; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--sub-alt) 70%, transparent); }
+.am-view .enemy-canvas { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; border-radius: 0; }
+.am-view .enemy-canvas svg { width: 100%; height: 100%; display: block; }
+.am-view .enemy-canvas path { vector-effect: non-scaling-stroke; stroke-width: 4px; }
+.am-cast { position: absolute; left: 6px; bottom: 3px; z-index: 1; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--title, inherit); font-size: 15px; -webkit-text-stroke: 3px #15132e; paint-order: stroke fill; }
+.am-cast small { color: #fffaf0; font-size: 12px; }
+/* The setup card sits above it. */
+.duel-side.you:has(> .ally-minis) .setup-overlay { align-content: start; padding-top: clamp(48px, 8%, 90px); }
+/* Phones (portrait, or any screen under 500 px tall): smaller. */
 @media (max-width: 800px) and (orientation: portrait), (max-height: 500px) {
-  .duel-side.you > .team-card.ally { display: none; }
-  /* Under your own drawing (Nov 28: seeing what you draw comes first): the camera canvas sits above it. */
-  .ally-minis { display: flex; flex-direction: column; gap: 6px; position: absolute; left: 8px; bottom: 8px; width: min(44%, 168px); z-index: 1; }
-  /* The camera is mirrored; mirroring the box would put video and drawing in one layer, so here the video and the
-     drawing are mirrored on their own: the card sits between them (over your video, under your drawing). */
-  .duel-side.you:has(> .ally-minis) > .camera { transform: none; }
-  .duel-side.you:has(> .ally-minis) > .camera video { transform: scaleX(-1); }
-  .duel-side.you:has(> .ally-minis) > .camera canvas { position: absolute; z-index: 2; transform: scaleX(-1); }
-  .ally-mini { position: relative; padding: 4px 6px 6px; border-radius: 10px; background: color-mix(in srgb, var(--bg) 78%, transparent); overflow: hidden; }
-  .ally-mini.out { filter: grayscale(1); opacity: 0.6; }
-  .am-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; font-family: var(--title, inherit); font-size: 13px; }
-  .am-name { min-width: 0; max-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .am-hp { flex: none; margin-left: auto; color: var(--you); }
-  .am-hp small { font-size: 10px; opacity: 0.8; color: #fffaf0; }
-  .am-view { position: relative; height: var(--ally-h, 72px); margin-top: 3px; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--sub-alt) 70%, transparent); }
-  .am-view .enemy-canvas { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; border-radius: 0; }
-  .am-view .enemy-canvas svg { width: 100%; height: 100%; display: block; }
-  .am-view .enemy-canvas path { vector-effect: non-scaling-stroke; stroke-width: 4px; }
-  .am-cast { position: absolute; left: 6px; bottom: 3px; z-index: 1; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-family: var(--title, inherit); font-size: 14px; -webkit-text-stroke: 3px #15132e; paint-order: stroke fill; }
-  .am-cast small { color: #fffaf0; font-size: 12px; }
-  /* The setup card sits above it. */
-  .duel-side.you:has(> .ally-minis) .setup-overlay { align-content: start; padding-top: clamp(48px, 8%, 90px); }
+  .ally-minis { left: 8px; bottom: 8px; width: min(44%, 168px); }
+  .ally-mini { padding: 4px 6px 6px; }
+  .am-head { font-size: 13px; }
+  .am-name { max-width: 9ch; }
+  .am-hp small { font-size: 10px; }
+  .am-view { height: var(--ally-h, 72px); margin-top: 3px; }
+  .am-cast { font-size: 14px; }
 }
-/* Desktop and landscape: the teammate card's drawing follows the same setting. */
-.ally-view { height: calc(var(--ally-h, 72px) * 1.4); }

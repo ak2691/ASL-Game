@@ -190,7 +190,6 @@
 /* Online room: two team cards. */
 [data-theme='cartoon'] .room-team { border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); }
 [data-theme='cartoon'] .room-team-name { font-family: var(--title); font-weight: normal; }
-[data-theme='cartoon'] .team-card.ally { border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); }
 [data-theme='cartoon'] .lobby-card { border: 4px solid var(--ink); box-shadow: 0 8px 0 var(--ink); }
 [data-theme='cartoon'] .lobby-title { font-family: var(--title); font-weight: normal; -webkit-text-stroke: 0.14em var(--ink); paint-order: stroke fill; text-shadow: 0 0.1em 0 var(--ink); transform: rotate(-2deg); }
 [data-theme='cartoon'] .online-toast { border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); }

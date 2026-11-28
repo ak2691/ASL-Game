@@ -1279,7 +1279,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
       }
     }
     return (
-      <div key={id} data-fid={id} className={`ally-mini ${hp <= 0 ? 'out' : ''}`}>
+      <div key={id} data-fid={id} className={`ally-mini ${hp <= 0 ? 'out' : ''} ${myTarget === id ? 'targeted' : ''}`} style={{ '--aim': myR ? chargeInfo(myR.el).color : undefined } as React.CSSProperties}>
         <div className="am-head">
           <span className="am-name" title={nameOf(id)}>{nameOf(id)}</span>
           <span className="am-hp">
@@ -1296,32 +1296,6 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           )}
         </div>
         {/* Hits on them flash here like on any fighter (no status icons or power on phones: Nov 28). */}
-        {fxOn && <Impacts side="player" bolts={cardBolts(fight.bolts, id)} />}
-      </div>
-    )
-  }
-  const allyCard = (id: Fid) => {
-    const cast = fight.running ? tf.casts?.[id] ?? null : null
-    const out = fight.hp[id] <= 0
-    return (
-      <div key={id} data-fid={id} className={`team-card ally ${myTarget === id ? 'targeted' : ''} ${out ? 'out' : ''}`} style={{ '--aim': myR ? chargeInfo(myR.el).color : undefined } as React.CSSProperties}>
-        {fighterHead(id, nameOf(id))}
-        <div className="hud-row">
-          <OppStatus fight={fight} id={id} cast={cast} />
-        </div>
-        {/* Your teammate's casting (Nov 28), so a 2v2 can be coordinated without talking: their stroke as they
-            draw, their charge or readied spell, and who it's aimed at. Always shown (Nov 28), like the phone card,
-            so the card doesn't jump in size when they start casting. */}
-        <div className="ally-view">
-          <EnemyCanvas cast={cast} zoom />
-          {cast && (
-            <span className="ally-cast" style={{ color: cast.color }}>
-              {castWords(id, cast).what}
-              {castWords(id, cast).at && <small> {castWords(id, cast).at === 'you' ? 'on you' : `at ${castWords(id, cast).at}`}</small>}
-            </span>
-          )}
-        </div>
-        {fxOn && <StatusFx side={id} view={fight} />}
         {fxOn && <Impacts side="player" bolts={cardBolts(fight.bolts, id)} />}
       </div>
     )
@@ -1535,7 +1509,6 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           {fxOn && <StatusFx side="player" view={fight} />}
           {fxOn && <Impacts side="player" bolts={isTeam ? cardBolts(fight.bolts, 'player') : fight.bolts} />}
           {fxOn && parryTimer && <ParryRings side="player" bolts={isTeam ? fight.bolts.filter((b) => b.to === 'player') : fight.bolts} windowMs={PARRY_WINDOW_MS} />}
-          {isTeam && allies.map(allyCard)}
           {isTeam && allies.length > 0 && <div className="ally-minis">{allies.map(allyMini)}</div>}
           {isTeam && myR && fight.running && zoneTarget('left', myR.el, myR.shape) !== null && (
             <div className="aim-zones" style={{ '--aim': chargeInfo(myR.el).color, gridTemplateColumns: signLeft ? '1fr 2fr' : '2fr 1fr' } as React.CSSProperties}>
