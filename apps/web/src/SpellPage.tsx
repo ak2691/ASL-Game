@@ -7,7 +7,7 @@ import { directionLetter, passesGate } from './rules'
 import { getTracker, type Handed } from './trackers'
 import { BadFrameGuard, LandmarkSmoother } from './smoothing'
 import { Spellbook } from './Spellbook'
-import { AllyViewSlab, DrawingZoomSlab, PushSlab, SignDelaySlab, SlabChoice, SlabSection, SlabSlider, VolumeSlab } from './SettingRows'
+import { AllyViewSlab, BarSideSlab, DrawingZoomSlab, PushSlab, SignDelaySlab, SlabChoice, SlabSection, SlabSlider, VolumeSlab } from './SettingRows'
 import { loadShapeModel, pathLength, readStroke, shapeFeatures, type Pt } from './shapes'
 import { BEATS, canQuick, COMBO, COMBOS_ON, COUNTER, ELEMENTS, chargeInfo, shortCharge, shortShape, QUICK, isValidSpell, shapesFor, signsFor, COMBO_SHAPE, COMBO_MIX, spellName, isMixCounter, mixCounter, elementOfSign } from './spells'
 import { Tower, chatLine } from './Ladder'
@@ -1645,6 +1645,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
               <SignDelaySlab />
             </SlabSection>
             <SlabSection title="Display">
+              <BarSideSlab />
               <DrawingZoomSlab />
               <AllyViewSlab />
             </SlabSection>
@@ -1846,7 +1847,9 @@ function chargeWords(el: string | null, mix: string[]): { full: string; short: s
   const name = el === COMBO ? '' : `${chargeInfo(el).name}: `
   const full = name + parts.map((e) => ELEMENTS[e].name).join(' + ')
   const short = name + parts.join(' + ')
-  const tiny = (el === COMBO ? '' : `${chargeInfo(el).name.split(' ')[0]}: `) + parts.join('+')
+  // The narrowest bars (Nov 28: the compact frame, 2v2 cards): one word for the two-word combos.
+  const TINY: Record<string, string> = { glacier: 'Glacier', thermal: 'Thermal' }
+  const tiny = (el === COMBO ? '' : `${TINY[el] ?? chargeInfo(el).name}: `) + parts.join('+')
   const len = full.length >= 24 ? 'len-l' : full.length >= 20 ? 'len-m' : full.length >= 15 ? 'len-s' : ''
   return { full, short, tiny, len: `combo ${len}` }
 }

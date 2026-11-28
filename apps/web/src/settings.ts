@@ -109,6 +109,30 @@ export function setAllyView(px: number) {
   }
 }
 
+// Health bar side (Nov 28): the bar is short, on one side of the frame, with HP beside it and the status icons and
+// power in the room left over. Left (default) or right. Applied as data-bar-side on the page.
+export type BarSide = 'left' | 'right'
+const BAR_SIDE_KEY = 'spells-bar-side'
+let barSide: BarSide = (() => {
+  try {
+    return localStorage.getItem(BAR_SIDE_KEY) === 'right' ? 'right' : 'left'
+  } catch {
+    return 'left'
+  }
+})()
+const applyBarSide = () => typeof document !== 'undefined' && (document.documentElement.dataset.barSide = barSide)
+applyBarSide()
+export const getBarSide = () => barSide
+export function setBarSide(v: BarSide) {
+  barSide = v
+  applyBarSide()
+  try {
+    localStorage.setItem(BAR_SIDE_KEY, v)
+  } catch {
+    /* not saved */
+  }
+}
+
 // Training dummy: which spells it may throw when attacking, as "element:shape" ("F:line", "A:star", ...).
 export const DUMMY_POOL_KEY = 'spells-dummy-pool'
 export const DUMMY_ELEMENTS = ['F', 'I', 'W', 'E', 'L', 'A', 'U']

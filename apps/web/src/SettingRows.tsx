@@ -2,7 +2,7 @@
 // the left in the title font, a full-width control in the middle (end words under a slider), and the exact
 // value in a box on the right. Used by the in-match menu and home Settings.
 import { useState, type ReactNode } from 'react'
-import { ALLY_VIEW_MAX, ALLY_VIEW_MIN, PUSH_MAX, PUSH_MIN, SIGN_DELAY_MAX, getAllyView, getDrawingZoom, setAllyView, getPushGrowth, getSignDelay, setDrawingZoom, setPushGrowth, setSignDelay } from './settings'
+import { ALLY_VIEW_MAX, ALLY_VIEW_MIN, PUSH_MAX, PUSH_MIN, SIGN_DELAY_MAX, getAllyView, getBarSide, getDrawingZoom, setAllyView, setBarSide, getPushGrowth, getSignDelay, setDrawingZoom, setPushGrowth, setSignDelay } from './settings'
 import { getVolume, play, setVolume } from './sfx'
 
 export function SlabSlider(p: { label: string; min: number; max: number; value: number; lo: string; hi: string; unit?: string; step?: number; show?: string; onChange: (v: number) => void; onRelease?: () => void; hint?: string; children?: ReactNode }) {
@@ -68,6 +68,23 @@ export function DrawingZoomSlab() {
       onChange={(v) => {
         setOn(v === 'on')
         setDrawingZoom(v === 'on')
+      }}
+    />
+  )
+}
+
+/** Which side of the frame the (short) health bar sits on; status icons and power fill the other side. */
+export function BarSideSlab() {
+  const [side, setSide] = useState(getBarSide)
+  return (
+    <SlabChoice
+      label="Health bar"
+      value={side}
+      options={[{ v: 'left', name: 'Left' }, { v: 'right', name: 'Right' }]}
+      hint="Which side your health bars sit on. Status icons and power fill the other side."
+      onChange={(v) => {
+        setSide(v)
+        setBarSide(v)
       }}
     />
   )

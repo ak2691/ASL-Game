@@ -1258,6 +1258,9 @@ html[data-theme] .hp-bar.charged { box-shadow: 0 0 0 2px var(--charge), 0 0 6px 
 @container hpbar (max-width: 339px) { .hp-charge.len-m > .w-full { display: none; } .hp-charge.len-m > .w-short { display: inline; } }
 @container hpbar (max-width: 379px) { .hp-charge.len-l > .w-full { display: none; } .hp-charge.len-l > .w-short { display: inline; } }
 @container hpbar (max-width: 269px) { .hp-charge.combo > span { display: none !important; } .hp-charge.combo > .w-tiny { display: inline !important; } }
+/* The narrowest bars (the compact frame on a phone, small 2v2 cards): a combo's short label a size smaller so the
+   longest ("Twilight: A+U") still fits. */
+@container hpbar (max-width: 199px) { html[data-theme] .duel .hp-charge.combo { font-size: 14px; -webkit-text-stroke-width: 3.5px; } }
 .team-card .hp-charge.combo > span { display: none !important; }
 .team-card .hp-charge.combo > .w-tiny { display: inline !important; }
 /* Status icons, then power (only weakened elements, "F42"): each only when there's something to show. */
@@ -1299,6 +1302,37 @@ html[data-theme] .hp-bar.charged { box-shadow: 0 0 0 2px var(--charge), 0 0 6px 
   .team-card.foe .side-hud .hp-bar { grid-row: 2; grid-column: 1 / -1; }
   .team-card.foe .side-hud .fighter-status { grid-row: 3; align-self: start; }
   .team-card.foe .side-hud > .hud-row { grid-row: 4; }
+}
+
+/* Compact frame (Nov 28), your frame and a 1v1 opponent's (2v2 foe cards keep the full-width bar: they're too narrow
+   for anything beside it). The name gets its own row; under it a short health bar, "HP 63" right beside it, and
+   the status icons and power in the room left over, so the frame is shorter and the drawings get more room.
+   The bar keeps its width whatever shows up next to it, and matches a 2v2 foe card's bar (that card is half
+   as wide as your half). Health bar side: a setting (data-bar-side). */
+html[data-theme] .duel .duel-side > .side-hud > .fighter { display: grid; grid-template-columns: max(110px, calc(50% - 6px)) auto minmax(0, 1fr);
+  grid-template-areas: 'name name name' 'bar hp status'; gap: 4px 10px; align-items: center; }
+.duel .duel-side > .side-hud > .fighter > .fighter-name { display: contents; }
+html[data-theme] .duel .duel-side > .side-hud > .fighter .fighter-label { grid-area: name; min-width: 0; }
+html[data-theme] .duel .duel-side > .side-hud > .fighter .hp-count { grid-area: hp; margin: 0; }
+html[data-theme] .duel .duel-side > .side-hud > .fighter > .hp-bar { grid-area: bar; min-width: 0; margin: 0; }
+html[data-theme] .duel .duel-side > .side-hud > .fighter > .fighter-status { grid-area: status; align-self: center; min-width: 0; }
+.duel .duel-side > .side-hud > .fighter .status-slot > .status-row { flex-wrap: wrap; }
+/* Power chips wrap in the space they have ("F42" each), instead of 8 fixed columns. */
+html[data-theme] .duel .duel-side > .side-hud > .fighter .power-grid { display: flex; flex-wrap: wrap; gap: 4px; max-width: none; }
+.duel .duel-side > .side-hud > .fighter .power-grid span { height: clamp(24px, 3.4vmin, 38px); padding: 0 6px; }
+html[data-bar-side='right'] .duel .duel-side > .side-hud > .fighter { grid-template-columns: minmax(0, 1fr) auto max(110px, calc(50% - 6px)); grid-template-areas: 'name name name' 'status hp bar'; }
+html[data-bar-side='right'] .duel .duel-side > .side-hud > .fighter .fighter-label { justify-self: end; }
+html[data-bar-side='right'] .duel .duel-side > .side-hud > .fighter > .fighter-status { justify-self: end; }
+html[data-bar-side='right'] .duel .duel-side > .side-hud > .fighter .status-slot > .status-row,
+html[data-bar-side='right'] .duel .duel-side > .side-hud > .fighter .power-grid { justify-content: flex-end; }
+/* 2v2 foe cards: status icons and power share one row (wrapping only when it's full), so the card is shorter. */
+html[data-theme] .duel .team-card .fighter-status { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; }
+html[data-theme] .duel .team-card .power-grid { display: flex; flex-wrap: wrap; gap: 4px; width: auto; max-width: none; }
+.duel .team-card .power-grid span { height: clamp(22px, 3vmin, 34px); padding: 0 5px; }
+/* Sideways phones lay the HUD out as a grid of its own: the frame takes its full width there too. */
+@media (max-height: 500px) and (orientation: landscape) {
+  html[data-theme] .duel .duel-side > .side-hud { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+  html[data-theme] .duel .duel-side > .side-hud > .fighter { gap: 3px 8px; }
 }
 
 /* Training dummy buttons (Nov 26): a small button tucks them away and brings them back. */
