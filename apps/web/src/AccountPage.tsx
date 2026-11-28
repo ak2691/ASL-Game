@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { HomeButton } from './HomeCorner'
 import { ProfileView } from './ProfilePage'
-import { devSignIn, saveProfile, signOut, useMe } from './account'
+import { devSignIn, saveProfile, useMe } from './account'
+import { Avatar } from './Avatar'
 
 const NAME_RE = /^[A-Za-z0-9_]{3,16}$/
 
@@ -99,7 +100,7 @@ function SignIn({ failed, onHome }: { failed: boolean; onHome: () => void }) {
   )
 }
 
-/** First time: pick a name. Later: change it, or sign out. (No portraits for now, Nov 28: a letter stands in.) */
+/** First time: pick a name. Later: change it. (No sign out while Google is the only sign-in, Nov 28.) (No portraits for now, Nov 28: a letter stands in.) */
 function WizardForm({ first, onDone }: { first: boolean; onDone: () => void }) {
   const me = useMe()!
   const account = me.account!
@@ -126,16 +127,6 @@ function WizardForm({ first, onDone }: { first: boolean; onDone: () => void }) {
       <button className="account-save" disabled={!nameOk || busy || (!first && !changed)} onClick={save}>
         {first ? 'Start' : 'Save'}
       </button>
-      {!first && (
-        <div className="account-row">
-          <button className="account-out" onClick={() => signOut()}>
-            Sign out
-          </button>
-          <button className="account-out" onClick={() => signOut(true)} title="Signs out this account on every device">
-            Sign out everywhere
-          </button>
-        </div>
-      )}
     </section>
   )
 }
@@ -147,11 +138,11 @@ export function AccountChip({ onOpen }: { onOpen: () => void }) {
   const a = me.account
   return (
     <button className="account-chip" onClick={onOpen} aria-label={a?.username ? `Your account: ${a.username}` : 'Sign in'}>
-      {/* No picture (Nov 28: portraits are gone for now): the person icon, signed in or not. */}
-      <svg className="chip-person" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+      {/* Your letter picture once you have a name (same as Play and Friends); the person icon before. */}
+      {a?.username ? <Avatar name={a.username} /> : <svg className="chip-person" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
         <circle cx="12" cy="8" r="4" />
         <path d="M4 21c1-4.5 4.2-7 8-7s7 2.5 8 7" />
-      </svg>
+      </svg>}
       <span>{a?.username ?? (a ? 'Make your wizard' : 'Sign in')}</span>
     </button>
   )

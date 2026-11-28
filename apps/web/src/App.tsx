@@ -72,8 +72,12 @@ type Page = Mode | 'guide' | 'privacy' | 'account' | 'friends'
 function Home({ slideTo }: { slideTo: (m: Page) => void }) {
   return (
     <main className="home">
-      <AccountChip onOpen={() => slideTo('account')} />
-      <FriendsChip onOpen={() => slideTo('friends')} onJoin={() => slideTo('online')} />
+      {/* One row beside Spellbook and Settings on desktop; a column under each other on phones. */}
+      <div className="home-chips">
+        <FriendsChip onOpen={() => slideTo('friends')} />
+        <AccountChip onOpen={() => slideTo('account')} />
+      </div>
+      <InviteToast onJoin={() => slideTo('online')} />
       <HomeCorner onGuide={() => slideTo('guide')} />
       <div className="home-brand">
         <img className="hero-logo" src="/logo.svg" alt="" />
@@ -145,13 +149,12 @@ const MODES: { mode: Mode; name: string; line: string; icon: React.ReactNode }[]
 ]
 
 /** Home's Friends button (signed in): friend requests as a number; a party invite pops up by it. */
-function FriendsChip({ onOpen, onJoin }: { onOpen: () => void; onJoin: () => void }) {
+function FriendsChip({ onOpen }: { onOpen: () => void }) {
   const me = useMe()
   const f = useFriends()
   if (!me?.account?.username) return null
   const n = waitingCount(f)
   return (
-    <>
       <button className="friends-chip" onClick={onOpen} aria-label={n ? `Friends, ${n} waiting` : 'Friends'}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
           <circle cx="9" cy="8" r="3.5" />
@@ -162,6 +165,15 @@ function FriendsChip({ onOpen, onJoin }: { onOpen: () => void; onJoin: () => voi
         <span>Friends</span>
         {n > 0 && <i className="friend-unread">{n}</i>}
       </button>
+  )
+}
+
+function InviteToast({ onJoin }: { onJoin: () => void }) {
+  const me = useMe()
+  const f = useFriends()
+  if (!me?.account?.username) return null
+  return (
+    <>
       {f.invite && (
         <div className="invite-toast" role="alert">
           <span>
