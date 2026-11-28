@@ -1309,13 +1309,15 @@ html[data-theme] .hp-bar.charged { box-shadow: 0 0 0 2px var(--charge), 0 0 6px 
    the status icons and power in the room left over, so the frame is shorter and the drawings get more room.
    The bar keeps its width whatever shows up next to it, and matches a 2v2 foe card's bar (that card is half
    as wide as your half). Health bar side: a setting (data-bar-side). */
-html[data-theme] .duel .duel-side > .side-hud > .fighter { display: grid; grid-template-columns: max(110px, calc(50% - 6px)) auto minmax(0, 1fr);
+html[data-theme] .duel .duel-side > .side-hud > .fighter { --bar-h: clamp(30px, 4.8vmin, 54px); display: grid; grid-template-columns: max(110px, calc(50% - 6px)) auto minmax(0, 1fr);
   grid-template-areas: 'name name name' 'bar hp status'; gap: 4px 10px; align-items: center; }
 .duel .duel-side > .side-hud > .fighter > .fighter-name { display: contents; }
 html[data-theme] .duel .duel-side > .side-hud > .fighter .fighter-label { grid-area: name; min-width: 0; }
-html[data-theme] .duel .duel-side > .side-hud > .fighter .hp-count { grid-area: hp; margin: 0; }
-html[data-theme] .duel .duel-side > .side-hud > .fighter > .hp-bar { grid-area: bar; min-width: 0; margin: 0; }
-html[data-theme] .duel .duel-side > .side-hud > .fighter > .fighter-status { grid-area: status; align-self: center; min-width: 0; }
+/* Bar and HP sit at the top of their row and never move: when icons and power wrap to a second line, only the
+   row grows below them. The HP number is as tall as the bar, so it stays level with it. */
+html[data-theme] .duel .duel-side > .side-hud > .fighter > .hp-bar { grid-area: bar; align-self: start; height: var(--bar-h); min-width: 0; margin: 0; }
+html[data-theme] .duel .duel-side > .side-hud > .fighter .hp-count { grid-area: hp; align-self: start; margin: 0; display: flex; align-items: center; height: var(--bar-h); }
+html[data-theme] .duel .duel-side > .side-hud > .fighter > .fighter-status { grid-area: status; align-self: start; min-width: 0; min-height: var(--bar-h); justify-content: center; }
 .duel .duel-side > .side-hud > .fighter .status-slot > .status-row { flex-wrap: wrap; }
 /* Power chips wrap in the space they have ("F42" each), instead of 8 fixed columns. */
 html[data-theme] .duel .duel-side > .side-hud > .fighter .power-grid { display: flex; flex-wrap: wrap; gap: 4px; max-width: none; }
