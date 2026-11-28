@@ -36,7 +36,7 @@ export const EXECUTE = { base: 30, cursed: 60 }
 // Nov 24 buff (~+30%, plans/balance.md): a combo is a ~4 s cast, so it should out-damage a signature per second.
 export const MAGMA: [number, number] = [45, 45] // hit, then burn over 5 s
 export const STORM = { hit: 25, pulse: 10, zap: 15, count: 5 } // 0.35 s on / 0.6 s off; a throw in a pulse fizzles and takes `zap`
-export const GLACIER_MS = 6500 // Advancing Glacier: creeps this long, then crushes...
+export const GLACIER_MS = 8000 // Advancing Glacier: creeps this long, then crushes...
 export const GLACIER_DMG = 100 // ...for this. Only a Fire + Ice combo counterspell stops it.
 export const TWILIGHT_MS = 8000 // you take 50% less, they take 100% more (stacks with chill)
 export const TWILIGHT_GUARD = 0.5 // you take this much less

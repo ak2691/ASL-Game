@@ -1331,10 +1331,23 @@ html[data-bar-side='right'] .duel .duel-side > .side-hud > .fighter .power-grid 
 html[data-theme] .duel .team-card .fighter-status { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; }
 html[data-theme] .duel .team-card .power-grid { display: flex; flex-wrap: wrap; gap: 4px; width: auto; max-width: none; }
 .duel .team-card .power-grid span { height: clamp(22px, 3vmin, 34px); padding: 0 5px; }
+/* "seeing: A" / "drawing…" (Nov 28): in your name row, on the side away from your name, so it never moves when
+   icons or power make the frame taller. Its top matches the HUD's padding at each size. */
+html[data-theme] .duel .duel-side.you > .side-hud > .hud-row { position: absolute; top: 14px; right: 16px; height: clamp(18px, 3vmin, 34px); display: flex; align-items: center; max-width: 45%; }
+html[data-bar-side='right'] .duel .duel-side.you > .side-hud > .hud-row { right: auto; left: 16px; }
+.duel .duel-side.you > .side-hud > .hud-row .sub-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-theme] .duel .duel-side.you > .side-hud > .fighter .fighter-label { justify-self: start; max-width: 52%; white-space: nowrap; }
+html[data-bar-side='right'] .duel .duel-side.you > .side-hud > .fighter .fighter-label { justify-self: end; }
+@media (max-width: 600px) {
+  html[data-theme] .duel .duel-side.you > .side-hud > .hud-row { top: 8px; right: 10px; }
+  html[data-bar-side='right'] .duel .duel-side.you > .side-hud > .hud-row { right: auto; left: 10px; }
+}
 /* Sideways phones lay the HUD out as a grid of its own: the frame takes its full width there too. */
 @media (max-height: 500px) and (orientation: landscape) {
   html[data-theme] .duel .duel-side > .side-hud { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
   html[data-theme] .duel .duel-side > .side-hud > .fighter { gap: 3px 8px; }
+  html[data-theme] .duel .duel-side.you > .side-hud > .hud-row { top: 5px; right: 10px; }
+  html[data-bar-side='right'] .duel .duel-side.you > .side-hud > .hud-row { right: auto; left: 10px; }
 }
 
 /* Training dummy buttons (Nov 26): a small button tucks them away and brings them back. */

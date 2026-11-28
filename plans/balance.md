@@ -166,7 +166,7 @@ Heavies land at 8-9 value/s, lights 5.5-6/s but are hard to counter and wear hal
 | Combo | Value | /s | Note |
 |---|---|---|---|
 | Magma | 90 | 18.8 | The plain big one. Easy draw. |
-| Glacier | 95 | 19.8 | Slow (6.5 s), only a combo counter stops it. |
+| Glacier | 100 | 20.8 | Slow (8 s since Nov 28), only a combo counter stops it. |
 | Storm | 75 + zaps | 15 | Punishes throwing. |
 | Thermal | 60 + 50% chill | ~13.5 | Middle. |
 | Steam | 32 + 6 s fog | ~11-13 | Only as good as their attack rate. **Weakest on paper.** |
@@ -578,3 +578,10 @@ Lady Glass 67%, Tamsin vs Gideon 83%; order kept, every floor 48-98% over the on
 Shroud can now be aimed at a teammate (same zones as heals); no aim = yourself. 1v1 unchanged. Team modes: no stacking
 (one Shroud timer per fighter, recast just resets it), same 6 s / min 3 s and draw time, so it trades your own cover for
 theirs. Watch in 2v2: Shrouding a partner mid-heavy hides the throw; if parries feel impossible, cap it at 4 s on others.
+
+## Nov 28: Advancing Glacier 6.5 s -> 8 s
+Glacier now creeps 8 s before it lands (100 damage, unparryable, only a Fire + Ice combo counter stops it). Value per
+cast second is unchanged (the creep isn't cast time), but the foe gets 1.5 s more to answer it: time to draw a combo
+counter (a mixed counter takes about as long as a combo to draw), heal first, or race it with damage. It moves
+further from Magma (90, lands at once) toward a slow, telegraphed threat; it still can't be parried, so it stays
+the safest big hit against a strong parrier. Bots not retuned (on request).
