@@ -1310,17 +1310,17 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           <OppStatus fight={fight} id={id} cast={cast} />
         </div>
         {/* Your teammate's casting (Nov 28), so a 2v2 can be coordinated without talking: their stroke as they
-            draw, their charge or readied spell, and who it's aimed at. Only while they're casting, so the card
-            stays a single row the rest of the time. */}
-        {cast && (
-          <div className="ally-view">
-            <EnemyCanvas cast={cast} zoom />
+            draw, their charge or readied spell, and who it's aimed at. Always shown (Nov 28), like the phone card,
+            so the card doesn't jump in size when they start casting. */}
+        <div className="ally-view">
+          <EnemyCanvas cast={cast} zoom />
+          {cast && (
             <span className="ally-cast" style={{ color: cast.color }}>
               {castWords(id, cast).what}
               {castWords(id, cast).at && <small> {castWords(id, cast).at === 'you' ? 'on you' : `at ${castWords(id, cast).at}`}</small>}
             </span>
-          </div>
-        )}
+          )}
+        </div>
         {fxOn && <StatusFx side={id} view={fight} />}
         {fxOn && <Impacts side="player" bolts={cardBolts(fight.bolts, id)} />}
       </div>
