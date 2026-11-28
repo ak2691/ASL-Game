@@ -458,9 +458,11 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   const [countdownEnds, setCountdownEnds] = useState<number | null>(null)
   // Practice (Nov 26): a finished fight stays on screen with its result until you pick what's next.
   const [review, setReview] = useState(false)
+  // The Tower is offline, so nothing is in a hurry (Nov 28): the 3-2-1 waits for your camera, however long it takes.
+  const [waitCam, setWaitCam] = useState(false)
   const startPractice = () => {
     turnOnCamera()
-    setCountdownEnds(performance.now() + 3000)
+    setWaitCam(true)
   }
   // Quick match (Nov 27): queueing never touches the camera; it turns on in the 10 s countdown before the fight.
   const findMatch = useCallback((mode: 'casual' | 'ranked', size: '1v1' | '2v2') => online.current?.findMatch(mode, size), [])
@@ -475,6 +477,10 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
     const left = secsLeft(countdownEnds ?? onlineEnds)
     if (left > 0 && left <= 3 && left !== lastTick.current) play('countdown_tick', { vol: 0.6 })
     lastTick.current = left
+    if (waitCam && camReady) {
+      setWaitCam(false)
+      setCountdownEnds(performance.now() + 3000)
+    }
     if (countdownEnds && clock >= countdownEnds) {
       setCountdownEnds(null)
       setReview(false)
@@ -1570,10 +1576,15 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           {mode === 'duo' && <div className={`tower-room ${duoIdle ? 'on' : ''}`} aria-hidden="true" />}
           {mode === 'practice' && !fight.running && !review && (
             <div className={`stage-center solo-stage ${countdownEnds ? 'leaving' : ''}`}>
-              {onMode && !countdownEnds && <TowerSwitch duo={false} onPick={() => onMode('duo')} />}
+              {onMode && !countdownEnds && !waitCam && <TowerSwitch duo={false} onPick={() => onMode('duo')} />}
               <Tower value={difficulty} onPick={setDifficulty} />
               {countdownEnds ? (
                 <b className="countdown">{secsLeft(countdownEnds) || 1}</b>
+              ) : waitCam ? (
+                <>
+                  <button className="cta" disabled>{camBlocked ? 'Camera blocked' : 'Starting camera'}</button>
+                  {camBlocked && <small className="setup-help">Allow the camera for this site in your browser, then reload.</small>}
+                </>
               ) : (
                 <button className="cta" onClick={startPractice}>Start battle</button>
               )}
@@ -1599,7 +1610,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
 
         {fxOn && <BoltLayer bolts={fight.bolts} team={isTeam} />}
         {showResult && <div className={`result-banner ${fight.over === 'player' ? 'won' : 'lost'}`}>{result}</div>}
-        {mode === 'practice' && review && !countdownEnds && (
+        {mode === 'practice' && review && !countdownEnds && !waitCam && (
           <div className="result-actions">
             {nextFloor && (
               <button className="cta" onClick={() => { setDifficulty(nextFloor); startPractice() }}>

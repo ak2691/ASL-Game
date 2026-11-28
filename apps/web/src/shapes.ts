@@ -180,6 +180,9 @@ export function nullSign(points: Pt[]) {
     if (r <= 0) continue
     const sd = Math.sqrt(d.reduce((s, v) => s + (v - r) ** 2, 0) / d.length)
     if (sd / r > 0.3) continue
+    // Only one line through the middle (Nov 28): a Frozen Prison's first diagonal crosses the center inside the
+    // loop part, a counterspell's loop never comes near it.
+    if (Math.min(...d) < 0.45 * r) continue
     let turn = 0
     for (let i = 1; i < head.length; i++) turn += wrap(Math.atan2(head[i].y - cy, head[i].x - cx) - Math.atan2(head[i - 1].y - cy, head[i - 1].x - cx))
     if (Math.abs(turn) < 1.6 * Math.PI) continue
