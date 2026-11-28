@@ -3,7 +3,7 @@
 // this is only how a rating is shown. Shared by the browser and the server.
 
 export const PLACEMENTS = 5 // Ranked matches before a tier shows
-export const RANKED_UNLOCK = 5 // Casual matches before Ranked opens (keeps fresh accounts out)
+export const RANKED_UNLOCK = 0 // Casual matches before Ranked opens (0: placements are enough)
 export const START_RATING = 1500
 
 export const TIERS = [

@@ -1497,7 +1497,7 @@ html[data-theme] .play-sizes button.on, .play-sizes button.on { background: #6c6
 .play-sizes small { font-size: 13px; color: #d8d5ff; }
 .play-you { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 3px solid var(--ink, #15132e); border-radius: 10px; background: var(--panel, #2b2840); }
 .play-you .portrait { width: 44px; height: 44px; flex: none; border-radius: 8px; border: 2px solid var(--ink, #15132e); }
-.play-you span { display: flex; flex-direction: column; }
+.play-you > span:not(.avatar) { display: flex; flex-direction: column; }
 .play-you b { font-family: var(--title, inherit); font-weight: normal; font-size: 18px; }
 .play-you small { color: var(--sub); font-size: 13px; }
 html[data-theme] .play-find, .play-find { width: 100%; font-family: var(--title, inherit); font-weight: normal; font-size: 26px; padding: 12px; background: var(--main, #ffd23f); color: var(--ink, #15132e); }
