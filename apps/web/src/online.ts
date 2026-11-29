@@ -1,6 +1,6 @@
 // Online play: one WebSocket to the game server. The server runs the fight; this mirrors its
 // state for the page, relays your casting steps, and builds the opponent's cast from theirs.
-import { MAX_HP, POWER_DECAY_MS, POWER_FLOOR, POWER_STEP, type CombatView, type Fid } from './combat'
+import { MAX_HP, type CombatView, type Fid } from './combat'
 import { spellOf, type Arena, type OppCast, type Pt01 } from './battle'
 import { COUNTDOWNS, type ClientMsg, type DuoRoom, type OppEvent, type PartyInfo, type QueueInfo, type SeatInfo, type ServerMsg, type StateFields } from './protocol'
 import type { BotInfo } from './duo'
@@ -62,30 +62,25 @@ const EMPTY_VIEW: CombatView = {
   maxHp: { player: MAX_HP, enemy: MAX_HP },
   silenced: { player: 0, enemy: 0 },
   static: { player: null, enemy: null },
-  chill: { player: 0, enemy: 0 },
-  chillMs: { player: 0, enemy: 0 },
   burning: { player: false, enemy: false },
   regen: { player: false, enemy: false },
   knocked: { player: 0, enemy: 0 },
   charge: { player: null, enemy: null },
-  mix: { player: [], enemy: [] },
   shield: { player: 0, enemy: 0 },
-  mirror: { player: 0, enemy: 0 },
   doom: { player: 0, enemy: 0 },
   shroud: { player: 0, enemy: 0 },
-  guard: { player: 0, enemy: 0 },
-  exposed: { player: 0, enemy: 0 },
-  fog: { player: 0, enemy: 0 },
-  fogShots: { player: 0, enemy: 0 },
-  noHeal: { player: 0, enemy: 0 },
-  power: { player: {}, enemy: {} },
-  glacier: { player: 0, enemy: 0 },
-  storm: { player: false, enemy: false },
   ready: { player: null, enemy: null },
   fizzled: { player: 0, enemy: 0 },
   staggered: { player: 0, enemy: 0 },
   locked: { player: 0, enemy: 0 },
   recover: { player: 0, enemy: 0 },
+  mark: { player: null, enemy: null },
+  rooted: { player: false, enemy: false },
+  pips: { player: {}, enemy: {} },
+  blessed: { player: 0, enemy: 0 },
+  chain: { player: 0, enemy: 0 },
+  noParry: { player: 0, enemy: 0 },
+  slowed: { player: 0, enemy: 0 },
   notes: [],
   dealt: { player: 0, enemy: 0 },
   floats: [],
@@ -149,7 +144,6 @@ export class OnlineArena implements Arena {
   private droppedAt: number | null = null
   private view: CombatView = EMPTY_VIEW // the countdowns in it are filled in from `ends` when read
   private ends: Partial<Record<(typeof COUNTDOWNS)[number], Record<Fid, number>>> = {} // performance.now() end times (0 = none)
-  private powerEnds: Record<Fid, Record<string, number>> | null = null // performance.now() time each weakened element is back to full
   private frozenAt: number | null = null // paused: countdowns hold at this time
   private conn: Record<Fid, 'away' | 'left'> = {}
   private names: Record<Fid, string> = {} // players' names by fighter id (online)
@@ -361,7 +355,6 @@ export class OnlineArena implements Arena {
   private resetView() {
     this.view = EMPTY_VIEW
     this.ends = {}
-    this.powerEnds = null
     this.frozenAt = null
     this.conn = {}
     this.bots = {}
@@ -376,15 +369,14 @@ export class OnlineArena implements Arena {
       if (d.paused && this.frozenAt === null) this.frozenAt = now
       else if (!d.paused && this.frozenAt !== null) {
         const held = now - this.frozenAt
-        for (const r of [...Object.values(this.ends), ...Object.values(this.powerEnds ?? {})]) for (const id in r) if (r[id]) r[id] += held
+        for (const r of Object.values(this.ends)) for (const id in r) if (r[id]) r[id] += held
         this.frozenAt = null
       }
       this.info = { ...this.info, paused: d.paused }
     }
     const base = this.frozenAt ?? now
-    const { conn, bots, power, names, ...rest } = d
+    const { conn, bots, names, ...rest } = d
     delete rest.paused
-    if (power) this.powerEnds = Object.fromEntries(Object.entries(power).map(([id, r]) => [id, Object.fromEntries(Object.entries(r).map(([el, end]) => [el, base + (end - at)]))]))
     for (const k of COUNTDOWNS) {
       const r = rest[k]
       if (!r) continue
@@ -402,11 +394,6 @@ export class OnlineArena implements Arena {
     const t = this.frozenAt ?? performance.now()
     const out: CombatView = { ...this.view }
     for (const [k, r] of Object.entries(this.ends)) out[k as (typeof COUNTDOWNS)[number]] = Object.fromEntries(Object.entries(r).map(([id, end]) => [id, end ? Math.max(0, Math.round(end - t)) : 0]))
-    // Weakened elements' power now, in % (as Combat.view gives it): it climbs back as the stacks fade.
-    if (this.powerEnds) {
-      const pct = (end: number) => Math.floor(Math.max(POWER_FLOOR, 1 - (POWER_STEP * Math.max(0, end - t)) / POWER_DECAY_MS) * 100)
-      out.power = Object.fromEntries(Object.entries(this.powerEnds).map(([id, r]) => [id, Object.fromEntries(Object.entries(r).map(([el, end]) => [el, pct(end)] as const).filter(([, p]) => p < 100))]))
-    }
     return out
   }
 

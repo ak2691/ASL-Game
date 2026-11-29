@@ -81,7 +81,7 @@ function Home({ slideTo }: { slideTo: (m: Page) => void }) {
       <HomeCorner onGuide={() => slideTo('guide')} />
       <div className="home-brand">
         <img className="hero-logo" src="/logo.svg" alt="" />
-        <h1 className="logo">ASL Wizard</h1>
+        <h1 className="logo">Abracaduel</h1>
       </div>
       {/* Modes as wide bars with a line saying what each is (reference: TETR.IO's menu), so the tower behind
           stays visible. Fighting first, learning last. */}

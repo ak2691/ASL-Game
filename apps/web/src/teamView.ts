@@ -39,17 +39,15 @@ export function viewMapped(v: CombatView, map: Record<Fid, Fid>, flip: boolean):
   }
 }
 
-/** Shroud: a Shrouded foe's charge, mix and readied spell are never sent. */
+/** Shroud: a Shrouded foe's charge and readied spell are never sent. */
 export function hideShrouded(v: CombatView): CombatView {
   const hidden = v.fighters.filter((f) => f.team !== 'player' && v.shroud[f.id] > 0).map((f) => f.id)
   if (!hidden.length) return v
   const charge = { ...v.charge }
-  const mix = { ...v.mix }
   const ready = { ...v.ready }
   for (const h of hidden) {
     charge[h] = null
-    mix[h] = []
     ready[h] = null
   }
-  return { ...v, charge, mix, ready }
+  return { ...v, charge, ready }
 }

@@ -1,5 +1,8 @@
 # Duo Tower (2v2 PvE) — built Nov 26
 
+> Nov 29: the bots are placeholders now (the old AI went with the first rules). The floors, pairs, plans and
+> lines below still apply; anything about combos, chill, interrupts or habits describes the old bots.
+
 Two players, one room, climbing a tower of AI **pairs**. Each floor is a duo with a team habit: the lesson is how
 the two bots play *together*, not each bot alone.
 

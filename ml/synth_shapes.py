@@ -209,7 +209,7 @@ class Gen:
         """One-stroke H (the heavy attack): one leg, back up/down to the bar, across, the other leg.
         The retrace is drawn a little off the first pass, like a real hand. legs=1 / half=True = near-misses."""
         r = self.r
-        wd, bar = self.u(0.55, 1.1), self.u(0.35, 0.65)
+        wd, bar = self.u(0.3, 1.1), self.u(0.35, 0.65)  # Nov 28: thin H (0.3) too, was 0.55
         off = lambda: self.u(-0.06, 0.06)  # noqa: E731  retrace drift
         TL, BL, TR, BR = [0, 0], [0, 1], [wd, 0], [wd, 1]
         left = [TL, BL, [off(), bar]] if r.random() < 0.5 else [BL, TL, [off(), bar]]

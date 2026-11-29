@@ -1527,6 +1527,10 @@ html[data-theme] .account-guest, html[data-theme] .account-out, .account-guest, 
   .account-chip > span:not(.avatar) { display: none; }
   .account-chip .portrait { width: 100%; height: 100%; }
   .account-chip .chip-person { margin: 0; }
+  /* Signed out: the word "Login" instead of the icon, so it reads as the way in. */
+  html[data-theme] .home-chips > .account-chip.signed-out, .home-chips > .account-chip.signed-out { width: auto; padding: 3px 9px; font-size: 15px; }
+  .account-chip.signed-out > span:not(.avatar) { display: inline; }
+  .account-chip.signed-out .chip-person { display: none; }
 }
 /* A Tower wizard you haven't beaten: a dark silhouette with a lock (their portrait unlocks when you win). */
 html[data-theme] .portrait-pick.locked, .portrait-pick.locked { position: relative; cursor: not-allowed; transform: none; box-shadow: none; }
@@ -1743,3 +1747,37 @@ html[data-theme] .room-seat-name, .room-seat-name { overflow: hidden; }
   .am-view { height: var(--ally-h, 72px); margin-top: 3px; }
   .am-cast { font-size: 14px; }
 }
+
+/* Rules v2 (plans/spell-redesign.md): pips under your bar, a mark's reacting letters, the new tutorial's tables. */
+.pip-grid span { gap: 4px; }
+.pip-grid span.empty { opacity: 0.55; border-left-style: dashed; }
+.pips { display: inline-flex; gap: 2px; font-style: normal; }
+.pips i { width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid var(--el); box-sizing: border-box; }
+.pips i.on { background: var(--el); }
+.st-icon.mark { border-color: var(--mark); }
+.st-icon.mark svg { stroke: var(--mark); }
+.mark-els { display: inline-flex; gap: 1px; margin-left: 2px; }
+.mark-els em { font-style: normal; font-weight: 900; }
+.v2-rows { list-style: none; padding-left: 0; }
+.v2-rows b { font-weight: 800; text-shadow: -1px -1px 0 #3d3350, 1px -1px 0 #3d3350, -1px 1px 0 #3d3350, 1px 1px 0 #3d3350; }
+.v2-end { max-width: 34ch; text-align: center; }
+
+/* Tutorial cards: the text scrolls inside the card; the arrows (and Try it) sit below it, outside the scroller,
+   so they never move or pick up a background. No flex gap in the scroller: the "more" hints (::before/::after)
+   would add one when they appear at the ends, a small jolt. Children are spaced with margins instead. */
+.tutorial.v2 { overflow: hidden; }
+.tutorial.v2 .tut-body { flex: 1; overflow-y: auto; min-height: 0; gap: 0; padding-bottom: 10px; overscroll-behavior: contain; }
+.tutorial.v2 .tut-body > * + * { margin-top: 10px; }
+.tutorial.v2 .tut-basics { flex-shrink: 0; }
+.tutorial.v2 .tut-body.more-below::after { bottom: 0; }
+.tut-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px 12px; color: #2a2238; font-weight: 800; }
+.tut-foot > button.small { width: 56px; min-width: 56px; height: 44px; padding: 0; font-size: 18px; }
+.tut-foot > .tut-try { margin: 0; flex: 1; max-width: 200px; }
+/* Try it: the card becomes a bar at the bottom so the dummy shows; a reaction gets a big callout. */
+.tut-trybar { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 3; width: min(440px, calc(100% - 24px)); box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 14px 12px; border-radius: 14px; background: radial-gradient(ellipse at 50% 35%, #fff8e6, #f3e2b8); color: #2a2238; text-align: center; box-shadow: 0 4px 0 #1d1b2e; }
+.tut-trybar b { font-family: var(--title, inherit); font-weight: normal; font-size: 22px; }
+.tut-trybar p { margin: 0; font-size: 15px; line-height: 1.3; color: #3d3350; }
+.tut-boom-wrap { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(420px, calc(100% - 24px)); text-align: center; pointer-events: none; }
+.tut-boom { font-family: var(--title, inherit); font-weight: normal; font-size: clamp(40px, 9vw, 64px); color: #fff; -webkit-text-stroke: 3px #15132e; paint-order: stroke fill; animation: tut-boom 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.tut-boom-does { margin: 0; padding: 6px 12px; border-radius: 10px; background: rgba(21, 19, 46, 0.8); color: #fff; font-size: 16px; animation: tut-boom 0.5s 0.15s both; }
+@keyframes tut-boom { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }

@@ -1,6 +1,6 @@
 // Player settings saved between visits (home Settings panel and the in-game Esc menu).
 import type { Hand } from './recognition'
-import { COMBOS_ON, COMBO_SHAPE, SIGNATURE, shapesFor } from './spells'
+import { SIGNATURE, shapesFor } from './spells'
 
 export const DRAW_HAND_KEY = 'spells-draw-hand'
 export function loadDrawHand(): Hand {
@@ -136,8 +136,7 @@ export function setBarSide(v: BarSide) {
 // Training dummy: which spells it may throw when attacking, as "element:shape" ("F:line", "A:star", ...).
 export const DUMMY_POOL_KEY = 'spells-dummy-pool'
 export const DUMMY_ELEMENTS = ['F', 'I', 'W', 'E', 'L', 'A', 'U']
-export const DUMMY_COMBOS = COMBOS_ON ? Object.keys(COMBO_SHAPE) : []
-export const ALL_DUMMY_SPELLS = [...DUMMY_ELEMENTS, ...DUMMY_COMBOS].flatMap((el) => shapesFor(el).map((sh) => `${el}:${sh}`))
+export const ALL_DUMMY_SPELLS = DUMMY_ELEMENTS.flatMap((el) => shapesFor(el).map((sh) => `${el}:${sh}`))
 export const DUMMY_POOL2_KEY = 'spells-dummy-pool-2' // the second enemy's spells
 export const DUMMY_TWO_KEY = 'spells-dummy-two' // '1' = a second enemy
 export function loadDummyPool(key = DUMMY_POOL_KEY): string[] {

@@ -124,5 +124,4 @@ export interface StateFields extends CombatView {
 
 /** Fields that count down (ms left). On the wire they're end times on the server's clock (0 = none), so they
  *  stay the same between events and aren't resent; the browser counts them down itself. */
-// `power` is sent the same way: for each weakened element, the time it's back to full power (POWER_DECAY_MS per stack).
-export const COUNTDOWNS = ['silenced', 'chillMs', 'fizzled', 'staggered', 'locked', 'recover', 'mirror', 'doom', 'shroud', 'guard', 'exposed', 'fog', 'noHeal', 'glacier'] as const satisfies readonly (keyof CombatView)[]
+export const COUNTDOWNS = ['silenced', 'fizzled', 'staggered', 'locked', 'recover', 'doom', 'shroud', 'blessed', 'noParry', 'slowed'] as const satisfies readonly (keyof CombatView)[]

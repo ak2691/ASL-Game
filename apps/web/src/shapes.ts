@@ -3,7 +3,7 @@
 // "none" class for near-misses (wrong peak count, upside down, rounded instead of sharp...).
 // features() must match ml/synth_shapes.py.
 import { runLayer, type Dense } from './recognition'
-import { BEATS, COMBO_MIX, COUNTER, STRICT_SHAPES, isValidSpell, shapesFor } from './spells'
+import { BEATS, COUNTER, STRICT_SHAPES, isValidSpell, shapesFor } from './spells'
 
 export interface Pt {
   x: number
@@ -622,7 +622,7 @@ export function readStroke(model: ShapeModel, pts: Pt[], el: string | null) {
   // A single element (or Angelic / Unholy) charged: only what it can cast competes, at lower minimums:
   // the counter circle 30%, a heavy 40%, Angelic heals 50%. Signatures and combos keep their strict
   // checks (a cheat test let round-topped Meteors and scribbles through at any lower minimum).
-  if (el && el !== 'C' && !(el in COMBO_MIX) && (!shape || !isValidSpell(el, shape)) && m.name !== 'line') {
+  if (el && (!shape || !isValidSpell(el, shape)) && m.name !== 'line') {
     const cands = [...shapesFor(el), ...(el in BEATS || el === 'A' || el === 'U' ? [COUNTER] : [])]
     shape = matchAmong(m, pts, cands, (n) => (n === COUNTER ? 0.3 : STRICT_SHAPES.has(n) ? Infinity : n === 'h' ? 0.4 : 0.5))
   }

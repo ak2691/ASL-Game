@@ -5,7 +5,7 @@ import type { OnlineArena, Queue } from './online'
 import type { PartyInfo } from './protocol'
 import { dismissInvite, useFriends } from './friends'
 import { useMe, type Standing } from './account'
-import { PLACEMENTS, RANKED_UNLOCK, TIERS, rankOf } from './ranks'
+import { PLACEMENTS, RANKED_OPEN, RANKED_UNLOCK, TIERS, rankOf } from './ranks'
 import { Avatar } from './Avatar'
 
 export type PlayTab = 'casual' | 'ranked' | 'custom'
@@ -317,6 +317,13 @@ function QueuePanel(props: { ranked: boolean; size: '1v1' | '2v2'; setSize: (s: 
   const mine = size === '2v2' ? me?.ranked2 : me?.ranked
   const account = me?.account?.username ? me.account : null
   const locked = ranked && (me?.ranked?.casualPlayed ?? 0) < RANKED_UNLOCK
+  if (ranked && !RANKED_OPEN)
+    return (
+      <div className="play-panel" role="tabpanel">
+        <b className="lobby-title">Ranked</b>
+        <p className="play-line">Ranked is coming soon. Play Casual for now.</p>
+      </div>
+    )
   // Ranked needs an account (plans/accounts.md); guests get a way in instead of a dead button.
   if (ranked && !account)
     return (

@@ -1,177 +1,184 @@
-import { Chevron, HomeButton } from './HomeCorner'
-// Tutorial: cast every spell once on the dummy. Each step shows the ASL letter, an animated
-// drawing of the shape, and one short tip. A step passes when that spell is thrown.
+// Tutorial (rules: plans/reactions.md, plans/spell-redesign.md). Cards that explain; "Try it" shrinks the card to a
+// bar so you can see the dummy, sets it up (a mark to react with, or heavies to parry) and waits for you to do it.
+// Numbers come from combat.ts (V2).
 import { useEffect, useRef, useState } from 'react'
-import { COMBOS_ON, COMBO_SHAPE, COUNTER, FORMS, QUICK, SIGNATURE, chargeInfo, signsFor, spellName } from './spells'
+import { Chevron, HomeButton } from './HomeCorner'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
+import { ELEMENTS, FORMS, SIGNATURE } from './spells'
+import { MARK_NAMES, REACTION_NAMES, V2, reactionOf } from './combat'
 import type { Snapshot } from './battle'
-import { COUNTER_CUTOFF, AEGIS_DRAIN, AEGIS_HP, DOOM_DMG, MAGMA, REGEN, SHROUD_MS, SUNFIRE, THERMAL, COUNTER_SILENCE_MS, DOOM_LIFT, DOOM_MS, GLACIER_MS, INTERRUPT_LOCK_MS, PARRY_MISS_MS, PARRY_WINDOWS, POWER_DECAY_MS, POWER_FLOOR, STATIC_CUTOFF, POWER_STEP, WHIFF_MS, GRAVE, PLASMA, STORM, STEAM_SHOTS, STEAM_MS, TWILIGHT_EXPOSE, TWILIGHT_GUARD, TWILIGHT_MS } from './combat'
 import type { Hand } from './recognition'
-import { IconLegend } from './effects'
-import { LEGEND_HAND, type RowIcon } from './statusIcons'
 
-interface Step {
-  el: string
-  shape: string
-  tip?: string
+const s = (ms: number) => `${ms / 1000} s`
+const pc = (f: number) => `${Math.round(f * 100)}%`
+const ELS = ['F', 'I', 'W', 'L', 'E']
+const CH = {
+  basics: { name: 'Basics', color: '#ff9f1c' },
+  marks: { name: 'Marks', color: '#f783ac' },
+  reactions: { name: 'Reactions', color: '#2ec4b6' },
+  defense: { name: 'Defense', color: '#4dabf7' },
+  magic: { name: 'Angelic & Unholy', color: '#ffd23f' },
 }
 
-const secs = (ms: number) => `${ms / 1000} second${ms === 1000 ? "" : "s"}`
-const pct = (f: number) => `${Math.round(f * 100)}%`
-
-// Numbers come from combat.ts so the tips never go stale.
-const TIPS: Record<string, string> = {
-  'F line': 'Hold F until it charges. Keep holding while you trace a line, then open to a 5 and push at the camera.',
-  'F h': 'Both posts of the H must run the full height. Messy is fine otherwise.',
-  'F flame': 'Signatures hit harder but are stricter to draw. Exactly 4 spikes.',
-  'I line': "Wrong shape or no charge: it fizzles and you can't throw for 0.5 s.",
-  'W spiral': 'Start in the middle and spiral out.',
-  'E battlements': 'At 100% Earth power, knocks off their charge and readied spell.',
-  'L line': "Static on them: on 0.5 s, off 1 s. Their throws fizzle while it's on.",
-  'A star': 'Heals you at once. At 100% Angelic power, it also clears your curses.',
-  'A hourglass': `Heals ${REGEN.amount} every 0.5 s for 2.5 s. A counterspell ends it.`,
-  'A aegis': `${AEGIS_HP} armor that soaks direct hits, draining ${AEGIS_DRAIN} a second.`,
-  'U scythe': `They take ${DOOM_DMG} unless they throw a spell at ${pct(DOOM_LIFT)}+ power within ${secs(DOOM_MS)}.`,
-  'U veil': `Hides your charge and drawing from them for ${secs(SHROUD_MS)}.`,
-  'U blade': 'Double damage if they have a curse: burning, chilled, static, Doomed and more.',
-  'magma volcano': `Sign C, F, E, then draw. The second element locks the mix. Burns them for ${MAGMA[1]} over 5 s.`,
-  'storm cloud': `${STORM.count} pulses of ${STORM.pulse}, on 0.35 s, off 0.6 s. A throw while it's on fizzles and costs them ${STORM.zap}.`,
-  'glacier iceberg': `Arrives after ${secs(GLACIER_MS)} and can't be parried. Only a Fire + Ice combo counterspell stops it.`,
-  'twilight yinyang': `For ${secs(TWILIGHT_MS)}, you take ${pct(TWILIGHT_GUARD)} less damage and they take +${pct(TWILIGHT_EXPOSE)}.`,
-  'steam puff': `Their next ${STEAM_SHOTS} attacks miss, for up to ${secs(STEAM_MS)}.`,
-  'thermal thermo': `Burns them for ${THERMAL.burn} and chills them: their next hit taken does +${pct(THERMAL.chill)}, for ${secs(THERMAL.chillMs)}.`,
-  'plasma plasma': `Burns them, knocks off their charge, and drops their elements and parry to ${pct(PLASMA.cap)} power.`,
-  'sunfire sun': `Burns them for ${SUNFIRE[1]} over 6 s and heals you the same.`,
-  'grave tomb': `No healing or armor for them, for ${secs(GRAVE.ms)}. A Heal clears it but heals nothing.`,
-  'W circle': `If they still hold the element yours beats, they're stunned until your next hit, up to ${secs(COUNTER_SILENCE_MS)}. Needs ${pct(COUNTER_CUTOFF)}+ power in that element. Water beats Fire, Fire beats Ice, Ice beats Earth, Earth beats Lightning, Lightning beats Water.`,
-  'W jab': `Sign and push, no drawing. Stops a plain element charge only. Hit: they can't act for ${secs(INTERRUPT_LOCK_MS)}. Miss, or under ${pct(COUNTER_CUTOFF)} power: you can't act for ${secs(WHIFF_MS)}.`,
-  'A circle': "Angelic beats Unholy. Any element's counterspell also stops a heal charge or a regen.",
-  'U circle': 'Unholy beats Angelic. Angelic and Unholy can only be countered with the full counterspell.',
-  'CIW circle': 'Sign C and the two elements that beat the combo, then draw the counterspell. Ice and Water beat Magma. Fire and Ice also break a Glacier on its way.',
+/** What "Try it" sets up and waits for. */
+type Try =
+  | { kind: 'mark'; el: string } // cast a light of `el`: its mark shows up on the dummy
+  | { kind: 'react'; mark: string; el: string } // the dummy wears `mark`; a heavy of `el` sets off the reaction
+  | { kind: 'parry' } // the dummy throws heavy Earth; parry one
+interface Card {
+  title: string
+  ch: { name: string; color: string }
+  points: string[]
+  rows?: [string, string, string?][] // name, what it does, its color
+  sign?: string
+  shape?: string
+  try?: Try
 }
 
-/** How to draw each shape: count and orientation. */
-const HINTS: Record<string, string> = {
-  line: 'Any direction',
-  h: 'One stroke: down, back up to the middle, across, then the other side',
-  flame: 'A circle, then four spikes along its top',
-  cage: 'A square, then both diagonals, in one stroke',
-  zigzag7: '7 lines',
-  battlements: '3 towers, flat side down',
-  spiral: 'From the middle out, either way round',
-  star: '5 lines, point up',
-  hourglass: 'Top, diagonal, bottom, diagonal back',
-  circle: 'A circle, then a diagonal line through it',
-  aegis: 'Shield outline, then a line up the middle',
-  mirror: 'Sideways 8',
-  scythe: 'Up, a big blade out and back, then cross the handle twice',
-  veil: 'Three loops in a row',
-  blade: 'A box, a blade under it, a post on top',
-  volcano: 'Slopes, a loop on top, then the base',
-  cloud: 'Exactly four bumps, then a bolt of three lines out the bottom',
-  iceberg: 'Waterline, the peaks, then the big part below',
-  yinyang: 'A circle, an S through it, then both dots',
-  puff: 'Three humps on top, one each side, three below',
-  thermo: 'A thermometer, then a zigzag crack across it',
-  plasma: 'Exactly 3 loops from the middle, a line straight up, then the circle',
-  sun: 'Exactly 8 points all the way round',
-  tomb: 'A tombstone, then a cross inside',
-}
+const reactsWith = (el: string) => ELS.filter((e) => reactionOf(el, e)).map((e) => ELEMENTS[e].name).join(', ')
+const markRow = (el: string, does: string): [string, string, string] => [`${MARK_NAMES[el]} (${ELEMENTS[el].name})`, does, ELEMENTS[el].color]
+const rxName = (a: string, b: string) => REACTION_NAMES[reactionOf(a, b)!]
 
-/** Read-only cards before the first spell: how a cast works and what drops a drawing. */
-/** One read-only card before the first spell. How to cast is on each spell card itself. */
-const BASICS: { title: string; points: string[] }[] = [
-  {
-    title: 'Get set up',
-    points: [
-      'Sit about an arm’s length from the camera.',
-      'Keep both hands inside the frame the whole time.',
-      'One hand signs the spell’s letter, the other draws with its index tip (change which in Settings).',
-      'Bright, even light helps. Avoid a window behind you.',
-    ],
-  },
+/** One card per reaction: the mark the dummy wears, the heavy that sets it off, and what it does. */
+const REACTIONS: { mark: string; el: string; ender: boolean; does: string }[] = [
+  { mark: 'F', el: 'E', ender: true, does: `Burns them for ${V2.magma} over 4 s.` },
+  { mark: 'F', el: 'I', ender: true, does: `${V2.thermal} damage, and the spell that sets it off can't be parried.` },
+  { mark: 'I', el: 'E', ender: true, does: `${V2.shatter} damage. Breaks Aegis and Blessed.` },
+  { mark: 'L', el: 'F', ender: true, does: `${V2.plasma} damage. Knocks off their charge and empties that element's pips.` },
+  { mark: 'W', el: 'L', ender: false, does: `Static for ${s(V2.stormMs)}: their throws fizzle while it's lit.` },
+  { mark: 'I', el: 'W', ender: false, does: `They can't sign, draw or throw for ${s(V2.freezeMs)}.` },
+  { mark: 'W', el: 'E', ender: false, does: 'Their next spell flies at half speed, so it is easy to parry.' },
+  { mark: 'I', el: 'L', ender: false, does: `They can't parry for ${s(V2.hailMs)}, and static.` },
 ]
 
-/** Read-only cards after the spells: things you can't practise on the dummy. */
-const END: { title: string; points: string[]; try?: 'parry' | 'two'; icons?: RowIcon[] }[] = [
+const CARDS: Card[] = [
   {
-    title: 'Status',
+    title: 'Cast a spell',
+    ch: CH.basics,
+    sign: 'F',
+    shape: 'line',
     points: [
-      "Can't act: your hand shows this ring, draining as the timer, with a word saying why.",
-      'Other statuses are icons under each health bar. Red edge hurts you, green helps. The Spellbook lists them all.',
+      'Sign a letter with one hand and hold it: your hand charges with that element.',
+      "Draw the shape with your other hand's index finger, then open the signing hand.",
+      'Push the open hand at the camera to throw.',
+      'A light (one line) leaves its element\'s mark. Fire leaves Burning.',
     ],
-    icons: LEGEND_HAND,
+    try: { kind: 'mark', el: 'F' },
   },
   {
-    title: 'Power',
+    title: 'Three sizes',
+    ch: CH.basics,
     points: [
-      `Each cast lowers that element's power ${pct(POWER_STEP)}, ${pct(POWER_STEP / 2)} for lights, Angelic and interrupts. Lowest ${pct(POWER_FLOOR)}.`,
-      `It comes back ${pct(POWER_STEP)} every ${secs(POWER_DECAY_MS)}.`,
-      `Low-power spells hit softer, with weaker, shorter effects. Under ${pct(STATIC_CUTOFF)}, Lightning adds no static and counters and interrupts don't work.`,
-      'Elements below full power show under each health bar, like I 70.',
+      'Light: one line. Fast, small, and it leaves a mark on a target with no mark.',
+      'Heavy: an H. Slower and bigger. On a mark it reacts with, it sets off a reaction.',
+      `Signature: each element's own drawing. The biggest hit, and it costs ${V2.sigPips} pips.`,
+    ],
+  },
+  {
+    title: 'Pips',
+    ch: CH.basics,
+    points: [
+      `${V2.pips} pips per element, and ${V2.pips} for parry. Lights, heavies and counterspells use 1, signatures ${V2.sigPips}.`,
+      `One comes back every ${s(V2.refillMs)}. Unholy costs HP instead.`,
+      `From an empty element: ${pc(V2.emptyPower)} damage and nothing else (no mark, no reaction, a counter fails).`,
+      "Yours show under your bar. On a foe only the empty ones show: they can't counter with those.",
+    ],
+  },
+  {
+    title: 'Who beats who',
+    ch: CH.basics,
+    points: ['Water beats Fire, Fire beats Ice, Ice beats Earth, Earth beats Lightning, Lightning beats Water.', 'Angelic and Unholy beat each other.', 'You counter with the element that beats theirs.'],
+  },
+  {
+    title: 'How marks work',
+    ch: CH.marks,
+    points: [
+      'One mark at a time. A light only marks a target with no mark.',
+      'A heavy or signature on a mark: a reaction if the two react, otherwise it replaces the mark.',
+      `A mark lasts ${s(V2.markMs)}: the bar under its icon shows what's left.`,
+      'The letters next to a mark are the elements that react with it.',
+    ],
+  },
+  {
+    title: 'The five marks',
+    ch: CH.marks,
+    points: ['Each mark does something on its own, even if it never reacts.'],
+    rows: [
+      markRow('F', 'Burns, a little more every second'),
+      markRow('I', 'Their pips refill at half speed'),
+      markRow('W', 'The next mark they leave washes away'),
+      markRow('L', 'Their throws fizzle while the sparks are lit'),
+      markRow('E', `Their spells are easier to parry: ${V2.parryWindow * V2.rootedParry} ms instead of ${V2.parryWindow}`),
+    ],
+  },
+  {
+    title: 'Reactions',
+    ch: CH.reactions,
+    points: [
+      'A heavy or signature on a mark it reacts with sets off a reaction. The mark is used up.',
+      'Enders hit hard. Extenders open a window: mark them again and set off another.',
+      `A heavy sets off ${pc(V2.heavyReaction)} of a reaction, a signature all of it. The second in a chain is ${pc(V2.chainScale)}, and only one extender per chain opens a window.`,
+      'Fire + Water and Earth + Lightning never react. Next: each one, on the dummy.',
+    ],
+  },
+  ...REACTIONS.map(
+    (r): Card => ({
+      title: rxName(r.mark, r.el),
+      ch: CH.reactions,
+      sign: r.el,
+      shape: 'h',
+      points: [`${MARK_NAMES[r.mark]} (${ELEMENTS[r.mark].name}'s mark) + a ${ELEMENTS[r.el].name} heavy. Either order works.`, `${r.ender ? 'Ender' : 'Extender'}: ${r.does}`],
+      try: { kind: 'react', mark: r.mark, el: r.el },
+    }),
+  ),
+  {
+    title: 'Counterspell',
+    ch: CH.defense,
+    sign: 'W',
+    shape: 'circle',
+    points: [
+      'They charge Fire? Water beats Fire: sign W, draw a circle with a line through it, push.',
+      `If they still hold the element yours beats, they're silenced until your next hit (up to ${s(3000)}) and get your mark.`,
+      "Any element's counterspell stops a heal.",
     ],
   },
   {
     title: 'Parry',
-    try: 'parry',
+    ch: CH.defense,
     points: [
-      `Push both hands at the camera in the last ${PARRY_WINDOWS.light} ms before a spell hits you. The ring around your hands shows that moment.`,
-      'It goes back at your parry power. Parried back again, 50%. A third parry destroys it.',
-      `Each parry, hit or miss, lowers your parry's power ${pct(POWER_STEP)}: at 70%, 70% goes back and 30% hits you.`,
-      `Miss: can't throw or parry for ${secs(PARRY_MISS_MS)}. Parrying drops your charge. Counterspells and Glacier can't be parried.`,
+      `Push both hands at the camera in the last ${V2.parryWindow} ms before a spell hits you. Against a Rooted foe, ${V2.parryWindow * V2.rootedParry} ms.`,
+      `It goes back at full power, then ${pc(V2.reflect[1])}. Each push uses a parry pip; a miss staggers you for 1 s.`,
+      'The rings on the dummy show when to push.',
+    ],
+    try: { kind: 'parry' },
+  },
+  {
+    title: 'Angelic',
+    ch: CH.magic,
+    points: [
+      `Heal: +${V2.heal}, and clears your mark, Doom and static.`,
+      `Regenerate: +${V2.regen.amount * V2.regen.ticks} over ${s(V2.regen.ticks * 500)}. A counterspell ends it.`,
+      `Aegis: ${V2.aegis} armor, plus Blessed: the next reaction or Execute on you fizzles. Shatter breaks it.`,
     ],
   },
   {
-    title: 'Two opponents',
-    try: 'two',
+    title: 'Unholy',
+    ch: CH.magic,
     points: [
-      "With a spell ready, your signing hand aims: the side of the screen it's on picks the enemy.",
-      'Heals with a teammate: your hand on its own side heals you, across heals them.',
-      'Not aiming: it goes to whoever last hit you, or else the weakest enemy.',
-      '"Aiming at you" marks a spell coming your way.',
+      `Costs HP instead of pips: Doom ${V2.hpCost.scythe}, Shroud ${V2.hpCost.veil}, Execute ${V2.hpCost.blade}.`,
+      `Doom: they must land a spell within ${s(V2.markMs)} or take ${V2.doomDmg}. No healing while Doomed.`,
+      'Shroud: hides your charge and drawing.',
+      `Execute: ${V2.execute.marked} on any mark (it uses it up), ${V2.execute.base} otherwise.`,
     ],
   },
+  {
+    title: 'Sudden death',
+    ch: CH.basics,
+    points: [`After ${V2.suddenDeathMs / 60000} minutes, healing stops and damage is ${V2.suddenDeathDamage}×. Not on the Training dummy.`],
+  },
 ]
+const LAST = CARDS.length // the "You're ready" card
 
-const STEPS: Step[] = [
-  ...['F', 'I', 'W', 'E', 'L'].flatMap((el) => ['line', 'h', SIGNATURE[el]].map((shape) => ({ el, shape }))),
-  { el: 'A', shape: 'star' },
-  { el: 'A', shape: 'hourglass' },
-  { el: 'A', shape: 'aegis' },
-  { el: 'U', shape: 'scythe' },
-  { el: 'U', shape: 'veil' },
-  { el: 'U', shape: 'blade' },
-  ...(COMBOS_ON ? Object.entries(COMBO_SHAPE).map(([el, shape]) => ({ el, shape })) : []),
-  { el: 'W', shape: COUNTER },
-  { el: 'W', shape: QUICK },
-  { el: 'A', shape: COUNTER },
-  { el: 'U', shape: COUNTER },
-  ...(COMBOS_ON ? [{ el: 'CIW', shape: COUNTER }] : []),
-].map((s) => ({ ...s, tip: TIPS[`${s.el} ${s.shape}`] }))
-
-/** The Spellbook chapter a step belongs to (tag and color on the page). */
-const CHAPTER = {
-  basics: { name: 'Basics', color: '#ff9f1c' },
-  elements: { name: 'Elements', color: '#ff5470' },
-  signatures: { name: 'Signatures', color: '#6c63ff' },
-  magic: { name: 'Angelic & Unholy', color: '#ffd23f' },
-  combos: { name: 'Combos', color: '#2ec4b6' },
-  defense: { name: 'Defense', color: '#4dabf7' },
-  status: { name: 'Status', color: '#b197fc' },
-}
-const chapterOf = (st: Step) =>
-  st.shape === COUNTER || st.shape === QUICK ? CHAPTER.defense
-  : st.el === 'A' || st.el === 'U' ? CHAPTER.magic
-  : st.el in COMBO_SHAPE ? CHAPTER.combos
-  : st.shape === 'line' || st.shape === 'h' ? CHAPTER.elements
-  : CHAPTER.signatures
-const Tag = ({ ch }: { ch: { name: string; color: string } }) => (
-  <span className="book-chapter" style={{ background: ch.color }}>
-    {ch.name}
-  </span>
-)
-
-/** Acts on press (pointer down), so fast clicks never get lost; Enter/Space still work. */
 const press = (fn: () => void) => ({
   onPointerDown: (e: React.PointerEvent) => {
     if (e.button === 0) fn()
@@ -180,34 +187,43 @@ const press = (fn: () => void) => ({
     if (e.detail === 0) fn()
   },
 })
-const LAST = STEPS.length + END.length // the "You're ready" card
 
-export function Tutorial({ notes, onHome, drawHand, onTry }: { notes: Snapshot['notes']; onHome: () => void; drawHand: Hand; onTry: (kind: 'parry' | 'two' | null) => void }) {
-  const [i, setI] = useState(-BASICS.length)
-  const [trying, setTrying] = useState<'parry' | 'two' | null>(null)
-  const tryIt = (kind: 'parry' | 'two' | null) => {
-    setTrying(kind)
-    onTry(kind)
-  }
+/** What to do, said on the bar while trying. */
+function tryLine(t: Try) {
+  if (t.kind === 'parry') return 'The dummy throws heavy Earth. Push both hands as it arrives.'
+  if (t.kind === 'mark') return `Sign ${t.el}, draw a line, open your hand, push.`
+  return `The dummy is ${MARK_NAMES[t.mark]}. Sign ${t.el}, draw an H, open your hand, push.`
+}
+/** The float that says it worked (floats are the fight's own words, so this is what you see too). */
+function success(t: Try, f: Snapshot, since: number) {
+  const fresh = f.floats.filter((x) => x.t >= since)
+  if (t.kind === 'parry') return fresh.find((x) => x.side === 'player' && x.text === 'Reflected!')?.text ?? null
+  if (t.kind === 'mark') return fresh.find((x) => x.side === 'enemy' && x.text === MARK_NAMES[t.el])?.text ?? null
+  const name = `${rxName(t.mark, t.el)}!`
+  return fresh.find((x) => x.side === 'enemy' && x.text === name)?.text ?? null
+}
+
+export function Tutorial({ fight, onHome, drawHand, onTry, onMark }: { fight: Snapshot; onHome: () => void; drawHand: Hand; onTry: (kind: 'parry' | 'two' | null) => void; onMark: (el: string) => void }) {
+  const [i, setI] = useState(0)
+  const [trying, setTrying] = useState(false)
   const [done, setDone] = useState(() => new Set<number>())
-  const seen = useRef(new Set<number>())
-  const step = STEPS[i]
-  // Page arrows, the same as the Spellbook's: back, page number, forward.
-  const total = LAST + BASICS.length
-  const nav = (
-    <div className="row book-nav tut-nav">
-      <button className="small" {...press(() => go(-1))} disabled={i === -BASICS.length} aria-label="Previous step">
-        <Chevron dir="left" />
-      </button>
-      <span>
-        {i + BASICS.length + 1} / {total}
-      </span>
-      <button className="small" {...press(() => go(1))} aria-label="Next step">
-        <Chevron dir="right" />
-      </button>
-    </div>
-  )
-  const go = (d: number) => setI((x) => Math.max(-BASICS.length, Math.min(LAST, x + d)))
+  const [boom, setBoom] = useState<string | null>(null)
+  const since = useRef(0)
+  const card = CARDS[i]
+  const go = (d: number) => setI((x) => Math.max(0, Math.min(LAST, x + d)))
+  const startTry = () => {
+    if (!card?.try) return
+    since.current = performance.now()
+    setBoom(null)
+    setTrying(true)
+    onTry(card.try.kind === 'parry' ? 'parry' : null)
+    if (card.try.kind === 'react') onMark(card.try.mark)
+  }
+  const stopTry = () => {
+    setTrying(false)
+    setBoom(null)
+    onTry(null)
+  }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft') go(-1)
@@ -216,179 +232,149 @@ export function Tutorial({ notes, onHome, drawHand, onTry }: { notes: Snapshot['
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+  // A new card: any try stops; a card with nothing to do counts as done once seen.
   useEffect(() => {
-    if (!step) return
-    const want = spellName(step.el, step.shape)
-    for (const n of notes) {
-      if (seen.current.has(n.id)) continue
-      seen.current.add(n.id)
-      if (n.side === 'player' && n.ok && n.name === want) {
-        setDone((d) => new Set(d).add(i))
-        setI((x) => x + 1)
-      }
-    }
-  }, [notes, step, i])
-
-  useEffect(() => {
-    if (trying) tryIt(null)
+    if (trying) stopTry()
+    if (card && !card.try) setDone((d) => (d.has(i) ? d : new Set(d).add(i)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i])
+  // Trying a reaction: the dummy keeps its mark (put back if it fades or changes) until the reaction happens.
+  const t = trying ? card?.try : undefined
+  const dummyMark = fight.mark?.enemy?.el ?? null
   useEffect(() => {
-    if (i >= STEPS.length && i < LAST) setDone((d) => (d.has(i) ? d : new Set(d).add(i)))
-  }, [i])
+    if (t?.kind === 'react' && !boom && dummyMark !== t.mark) onMark(t.mark)
+  }, [t, dummyMark, boom]) // eslint-disable-line react-hooks/exhaustive-deps
+  // It worked: a big callout over the arena, then back to the cards, on to the next one.
+  const hit = t ? success(t, fight, since.current) : null
+  useEffect(() => {
+    if (!hit || boom) return
+    setBoom(hit)
+    setDone((d) => new Set(d).add(i))
+  }, [hit]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Timed from the callout itself (the float that triggered it fades sooner).
+  useEffect(() => {
+    if (!boom || !trying) return
+    const k = setTimeout(() => {
+      stopTry()
+      setI((x) => (x === i ? x + 1 : x))
+    }, 2600)
+    return () => clearTimeout(k)
+  }, [boom]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (i < 0) {
-    const b = BASICS[i + BASICS.length]
-    return (
-      <div className="tutorial">
-        <div className="tut-card book-card">
-          <Tag ch={CHAPTER.basics} />
-          <div className="tut-head">
-            <b className="tut-title">{b.title}</b>
-          </div>
-          <div className="tut-body">
-            <ul className="tut-basics">
-              {b.points.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-            {i === -BASICS.length && <p className="tut-hint">Your camera video stays on your device. It's never saved or shown to anyone.</p>}
-            {nav}
-          </div>
-        </div>
-      </div>
-    )
-  }
+  const bar = (
+    <nav className="tut-bar" aria-label="Tutorial steps">
+      {CARDS.map((c, k) => (
+        <button key={k} className={`tut-seg ${done.has(k) ? 'done' : ''}`} style={{ color: c.ch.color }} onClick={() => setI(k)} aria-label={`${c.title}${done.has(k) ? ' (done)' : ''}`} aria-current={k === i ? 'step' : undefined} />
+      ))}
+    </nav>
+  )
 
-  if (i >= STEPS.length && i < LAST) {
-    const b = END[i - STEPS.length]
-    if (trying)
-      // Card minimized: the practice runs, one button brings the card back.
-      return (
-        <div className="tut-mini">
-          <b>{trying === 'parry' ? 'Parry the heavy Earth' : 'Aim at a dummy'}</b>
-          <button {...press(() => tryIt(null))}>Back to the card</button>
-        </div>
-      )
+  if (!card)
     return (
-      <div className="tutorial">
-        <div className="tut-card book-card">
-          <Tag ch={b.try === 'parry' ? CHAPTER.defense : CHAPTER.status} />
-          <div className="tut-head">
-            <b className="tut-title">{b.title}</b>
-            <span className="tut-count">
-              {i + 1} / {LAST}
-            </span>
-          </div>
-          <div className="tut-body">
-            <ul className="tut-basics">
-              {(b.icons ? b.points.slice(0, 1) : b.points).map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-            {b.icons && <IconLegend keys={b.icons} />}
-            {b.icons && (
-              <ul className="tut-basics">
-                {b.points.slice(1).map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-            )}
-            {b.try && (
-              <button className="tut-try" {...press(() => tryIt(b.try!))}>
-                Try it
-              </button>
-            )}
-            {nav}
-          </div>
-        </div>
-        <ProgressBar at={i} done={done} onPick={setI} />
-      </div>
-    )
-  }
-
-  if (!step)
-    return (
-      <div className="tutorial">
+      <div className="tutorial v2">
         <b className="result">You're ready!</b>
+        <p className="tut-tip v2-end">Keep practicing on the Training dummy, then climb the Tower.</p>
         <div className="row">
           <button className="small" {...press(() => go(-1))} aria-label="Previous step">
             <Chevron dir="left" />
           </button>
           <HomeButton onClick={onHome} />
         </div>
-        <ProgressBar at={i} done={done} onPick={setI} />
+        {bar}
       </div>
     )
 
-  const el = chargeInfo(step.el)
-  const signs = signsFor(step.el)
+  if (t) {
+    const r = t.kind === 'react' ? REACTIONS.find((x) => x.mark === t.mark && x.el === t.el) : null
+    return (
+      <>
+        {boom && (
+          <div className="tut-boom-wrap" aria-live="polite">
+            <b className="tut-boom">{boom}</b>
+            {r && <p className="tut-boom-does">{r.does}</p>}
+          </div>
+        )}
+        <div className="tut-trybar">
+          <b>{card.title}</b>
+          <p>{boom ? 'Nice!' : tryLine(t)}</p>
+          <button className="small" {...press(stopTry)}>
+            Back to the card
+          </button>
+        </div>
+      </>
+    )
+  }
+
+  const el = card.sign ? ELEMENTS[card.sign] : null
+  const shape = card.shape
   return (
-    <div className="tutorial">
-      <div className="tut-card book-card" style={{ color: el.color }}>
-        <Tag ch={chapterOf(step)} />
+    <div className="tutorial v2">
+      <div className="tut-card book-card" style={el ? { color: el.color } : undefined}>
+        <span className="book-chapter" style={{ background: card.ch.color }}>
+          {card.ch.name}
+        </span>
         <div className="tut-head">
-          <b className={`tut-title ${spellName(step.el, step.shape).length > 16 ? 'long' : ''}`}>{spellName(step.el, step.shape)}</b>
-          <span className="tut-count">
-            {i + 1} / {LAST}
-          </span>
+          <b className="tut-title">{card.title}</b>
+          {card.try && done.has(i) && <span className="tut-count">Done</span>}
         </div>
         <div className="tut-body">
-          <div className="tut-demo" style={{ flexDirection: drawHand === 'left' ? 'row-reverse' : 'row' }}>
-            <figure>
-              <b className="tut-hand">{drawHand === 'right' ? 'Left hand' : 'Right hand'}</b>
-              <div className={`tut-signs ${signs.length > 1 ? 'multi' : ''}`}>
-                {signs.map((l) => (
-                  <img key={l} src={`/asl/${l}.svg`} alt={`ASL letter ${l}`} />
-                ))}
-              </div>
-              <figcaption>Sign {signs.join(', then ')}</figcaption>
-            </figure>
-            <figure>
-              <b className="tut-hand">{drawHand === 'right' ? 'Right hand' : 'Left hand'}</b>
-              {step.shape === QUICK ? (
-                <div className="tut-push">Push!</div>
-              ) : (
-                <svg viewBox="0 0 40 40" key={i} role="img" aria-label={`Draw: ${FORMS[step.shape]}`}>
-                  <path d={SHAPE_PATHS[step.shape]} className="tut-ghost" />
-                  <path d={SHAPE_PATHS[step.shape]} pathLength={1} className="tut-draw" />
-                  <circle cx={SHAPE_STARTS[step.shape][0]} cy={SHAPE_STARTS[step.shape][1]} r="2" fill="#fff" />
+          {card.sign && shape && (
+            <div className="tut-demo" style={{ flexDirection: drawHand === 'left' ? 'row-reverse' : 'row' }}>
+              <figure>
+                <b className="tut-hand">{drawHand === 'right' ? 'Left hand' : 'Right hand'}</b>
+                <div className="tut-signs">
+                  <img src={`/asl/${card.sign}.svg`} alt={`ASL letter ${card.sign}`} />
+                </div>
+                <figcaption>Sign {card.sign}</figcaption>
+              </figure>
+              <figure>
+                <b className="tut-hand">{drawHand === 'right' ? 'Right hand' : 'Left hand'}</b>
+                <svg viewBox="0 0 40 40" key={i} role="img" aria-label={`Draw: ${FORMS[shape]}`}>
+                  <path d={SHAPE_PATHS[shape]} className="tut-ghost" />
+                  <path d={SHAPE_PATHS[shape]} pathLength={1} className="tut-draw" />
+                  <circle cx={SHAPE_STARTS[shape][0]} cy={SHAPE_STARTS[shape][1]} r="2" fill="#fff" />
                 </svg>
-              )}
-              <figcaption>
-                {FORMS[step.shape]}
-                {HINTS[step.shape] && <small className="tut-hint">{HINTS[step.shape]}</small>}
-              </figcaption>
-            </figure>
-          </div>
-          {step.tip && <p className="tut-tip">{step.tip}</p>}
-          {nav}
+                <figcaption>{shape === SIGNATURE[card.sign] ? FORMS[shape] : shape === 'h' ? 'Heavy' : FORMS[shape]}</figcaption>
+              </figure>
+            </div>
+          )}
+          <ul className="tut-basics">
+            {card.points.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+          {card.rows && (
+            <ul className="tut-basics v2-rows">
+              {card.rows.map(([name, does, color]) => (
+                <li key={name}>
+                  <b style={{ color }}>{name}</b>
+                  <br />
+                  {does}
+                </li>
+              ))}
+            </ul>
+          )}
+          {card.try?.kind === 'react' && <p className="tut-tip">{`${MARK_NAMES[card.try.mark]} reacts with ${reactsWith(card.try.mark)}.`}</p>}
+        </div>
+        <div className="tut-foot">
+          <button className="small" {...press(() => go(-1))} disabled={i === 0} aria-label="Previous step">
+            <Chevron dir="left" />
+          </button>
+          {card.try ? (
+            <button className="tut-try" {...press(startTry)}>
+              Try it
+            </button>
+          ) : (
+            <span>
+              {i + 1} / {LAST + 1}
+            </span>
+          )}
+          <button className="small" {...press(() => go(1))} aria-label="Next step">
+            <Chevron dir="right" />
+          </button>
         </div>
       </div>
-      <ProgressBar at={i} done={done} onPick={setI} />
+      {bar}
     </div>
-  )
-}
-
-/** One bar under the card: a segment per spell in its element's color, filled once cast. Click to jump;
- *  it scrolls sideways when there are too many to fit. */
-function ProgressBar({ at, done, onPick }: { at: number; done: Set<number>; onPick: (i: number) => void }) {
-  const bar = useRef<HTMLElement>(null)
-  useEffect(() => {
-    bar.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
-  }, [at])
-  return (
-    <nav className="tut-bar" ref={bar} aria-label="Tutorial steps">
-      {[...STEPS.map((s) => ({ name: spellName(s.el, s.shape), color: chargeInfo(s.el).color })), ...END.map((e) => ({ name: e.title, color: 'var(--main)' }))].map((s, i) => (
-        <button
-          key={i}
-          className={`tut-seg ${done.has(i) ? 'done' : ''}`}
-          style={{ color: s.color }}
-          onClick={() => onPick(i)} // a click, not a press: swiping the bar sideways never jumps
-          aria-label={`${s.name}${done.has(i) ? ' (done)' : ''}`}
-          aria-current={i === at ? 'step' : undefined}
-        />
-      ))}
-    </nav>
   )
 }

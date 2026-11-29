@@ -14,20 +14,11 @@ When in doubt, treat it as the next tier up.
 
 ## 2. Where the AI lives (`apps/web/src/battle.ts`)
 
-| Hook | Used for |
-|---|---|
-| `DRAW_MS` | How long the AI takes to draw it. Complex drawings get their own time; `speedFor` limits how much harder rungs speed them up |
-| `ENEMY_MOVES`, `moves`, `LHS` | Weights for attacks |
-| `utilitySpell` | Angelic and Unholy spells, with "fits the moment" weights |
-| `comboSpell` → `fit` | Combos, weighted by the moment |
-| `react` | Countering your charge (elements, heals, combos) |
-| `parryCheck` | Parrying your thrown spells |
-| `punish` | What it throws after stunning you |
-| `aegisCheck`, `breakGlacier`, `punishHeal` | Special answers to one spell |
-| `hint` | The "Counter with X" line on intro bots |
-| `AI` table / `AiStyle` | Per-rung numbers: which rungs get the spell and how often |
-
-Also update: `AI Difficulty.md` (keep it in sync), the dummy's spell pool (`settings.ts`), the Info page, and the cast guide.
+The tower bots are placeholders (Nov 29): `PracticeArena.nextSpell` (what to cast: heals when low, a reacting
+heavy on your mark, Angelic/Unholy by `magicRate`, else attacks by `moves`), `parryCheck`, `DRAW_MS` (draw times)
+and the `AI` table (per-floor numbers). The old hooks (counters, feints, habits, combos) were removed with the first
+rules; the redesign decides what replaces them. Also update the dummy's spell pool (`settings.ts`), the Spellbook
+and the tutorial.
 
 ## 3. Questions to ask the user (situational and meta-changing spells)
 
@@ -40,8 +31,8 @@ Also update: `AI Difficulty.md` (keep it in sync), the dummy's spell pool (`sett
 
 ## 4. Check it
 
-- `sim.mts`-style headless fights (a scripted player against each rung): the spell shouldn't make one strategy beat the ladder, and the AI shouldn't win only by spamming it.
-- The AI's cast time against a reliable human's: a new combo or signature shouldn't be faster for the AI than for a person.
+- Headless fights (`scripts/style-sim.ts`): the spell shouldn't make one strategy beat the ladder, and the AI shouldn't win only by spamming it.
+- The AI's cast time against a reliable human's: a new signature shouldn't be faster for the AI than for a person.
 - Playtest the rungs that got it.
 
 ## Log

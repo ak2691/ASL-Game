@@ -137,13 +137,13 @@ export function AccountChip({ onOpen }: { onOpen: () => void }) {
   if (!me?.on) return null
   const a = me.account
   return (
-    <button className="account-chip" onClick={onOpen} aria-label={a?.username ? `Your account: ${a.username}` : 'Sign in'}>
+    <button className={`account-chip${a ? "" : " signed-out"}`} onClick={onOpen} aria-label={a?.username ? `Your account: ${a.username}` : 'Login'}>
       {/* Your letter picture once you have a name (same as Play and Friends); the person icon before. */}
       {a?.username ? <Avatar name={a.username} /> : <svg className="chip-person" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
         <circle cx="12" cy="8" r="4" />
         <path d="M4 21c1-4.5 4.2-7 8-7s7 2.5 8 7" />
       </svg>}
-      <span>{a?.username ?? (a ? 'Make your wizard' : 'Sign in')}</span>
+      <span>{a?.username ?? (a ? 'Make your wizard' : 'Login')}</span>
     </button>
   )
 }

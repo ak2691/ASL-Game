@@ -325,9 +325,9 @@ export function useFightSfx(v: CombatView & { running?: boolean }, me: Side, isM
       else if (n > 0) play('mend_tick', { vol: 0.5 })
     }
 
-    // Chill mark applied, static pulse starting.
+    // Chilled applied, static pulse starting.
     for (const s of ids) {
-      if (v.chill[s] > 0 && !(p && p.chill[s] > 0)) play('chill_tick', { vol: 0.5, delay: 120 })
+      if (v.mark?.[s]?.el === 'I' && p?.mark?.[s]?.el !== 'I') play('chill_tick', { vol: 0.5, delay: 120 })
       if (v.static[s] === 'on' && p?.static[s] !== 'on') play('static_tick', { vol: 0.4 })
     }
 

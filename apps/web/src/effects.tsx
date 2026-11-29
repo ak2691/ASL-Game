@@ -1,14 +1,12 @@
 // Spell impact visuals: an element projectile flies across, then the target's half gets an element effect.
 // Strength sets the size: light (line) < heavy (H, counter, heal) < signature.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type RefObject } from 'react'
-import { INTERRUPT_LOCK_MS, type Bolt, type CombatView, type Fid, type Side } from './combat'
-import { COMBO_MIX, isMixCounter } from './spells'
+import { reactionOf, type Bolt, type CombatView, type Fid, type Side } from './combat'
+import { ELEMENTS } from './spells'
 import { CANT_ACT_NAME, ICON_NAMES, iconPath, type HandState, type RowIcon } from './statusIcons'
 
 const SHAKE = { light: { px: 4, ms: 180 }, heavy: { px: 10, ms: 320 }, signature: { px: 22, ms: 650 } }
 const COUNT = { light: 6, heavy: 14, signature: 30 }
-/** A combo's impact uses both of its elements' particles. */
-const partsOf = (el: string) => COMBO_MIX[el] ?? (isMixCounter(el) ? [el[1], el[2]] : undefined)
 
 /** Same numbers on every render for the same bolt (it re-renders every 50 ms). */
 function rng(seed: number) {
@@ -519,7 +517,7 @@ function Impact({ b, landed = false }: { b: Bolt; landed?: boolean }) {
   const since = useSinceThrow(b)
   const delay = b.kind === 'heal' || landed ? 0 : Math.max(0, b.fly - since)
   const el = b.kind === 'counter' ? 'counter' : b.el
-  const els = partsOf(el) ?? [el]
+  const els = [el]
   const parts: ReactElement[] = []
   const add = (cls: string, v: Vars) => parts.push(<i key={parts.length} className={cls} style={v} />)
   const d = (extra = 0) => `${delay + extra}ms`
@@ -606,20 +604,9 @@ export function StatusFx({ side, view }: { side: Fid; view: CombatView }) {
     <div className="status-fx">
       {view.burning[side] && <div className="st-burn" />}
       {view.regen[side] && <div className="st-regen" />}
-      {view.chill[side] > 0 && <div className="st-chill" />}
+      {view.mark[side]?.el === 'I' && <div className="st-chill" />}
       {view.shield[side] > 0 && <div className="st-aegis" />}
-      {view.mirror[side] > 0 && <div className="st-mirror" />}
       {view.shroud[side] > 0 && <div className="st-shroud" />}
-      {view.fog[side] > 0 && <div className="st-steam" />}
-      {view.storm[side] && (
-        <div className={`st-storm ${st}`}>
-          {st === 'on' && (
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-              <polyline points={`${20 + r() * 60},0 ${30 + r() * 40},30 ${20 + r() * 60},55 ${30 + r() * 40},100`} />
-            </svg>
-          )}
-        </div>
-      )}
       {view.doom[side] > 0 && <div className="st-doom" />}
       {st && (
         <div className={`st-static ${st}`}>
@@ -787,28 +774,26 @@ function special(b: Bolt, r: () => number, parts: ReactElement[], delay: number)
  *  states are drawn on your hand instead, so they're left out here. */
 export function StatusRow({ view, side, hand = false, max = 5 }: { view: CombatView; side: Fid; hand?: boolean; max?: number }) {
   const peaks = useRef<Record<string, number>>({})
-  type It = { k: RowIcon; ms?: number; n?: string | number; good?: boolean; dim?: boolean }
+  type It = { k: RowIcon; ms?: number; n?: string | number; good?: boolean; dim?: boolean; els?: string[]; el?: string }
   const st = view.static[side]
   const lk = view.locked?.[side] ?? 0
-  const whiff = useRef(false) // a lockout's kind is decided when it starts (a whiff is the longer one)
-  const lastLk = useRef(0)
-  if (lk > lastLk.current + 60) whiff.current = lk > INTERRUPT_LOCK_MS
-  lastLk.current = lk
-  const can = !hand && canActState(view, side, whiff.current)
+  void lk
+  const can = !hand && canActState(view, side)
+  // The mark (its icon, a timer, and the letters that react with it), Blessed, Hailstorm, Mudslide.
+  const mark = view.mark?.[side]
+  const MARK_ICON: Record<string, RowIcon> = { F: 'burn', I: 'chill', W: 'soak', L: 'static', E: 'root' }
+  const reacts = mark ? ['F', 'I', 'W', 'L', 'E'].filter((e) => reactionOf(mark.el, e)) : []
   const items = ([
     can && { k: can.k, ms: can.ms },
+    mark && { k: MARK_ICON[mark.el], ms: mark.ms, els: reacts, dim: mark.el === 'L' ? st !== 'on' : mark.el === 'W' && mark.spent, el: mark.el },
+    (view.noParry?.[side] ?? 0) > 0 && { k: 'chill', ms: view.noParry[side], n: '!' },
+    (view.slowed?.[side] ?? 0) > 0 && { k: 'slow', ms: view.slowed[side] },
     view.doom[side] > 0 && { k: 'doom', ms: view.doom[side], n: Math.ceil(view.doom[side] / 1000) },
-    view.chill[side] > 0 && { k: 'chill', ms: view.chillMs?.[side], n: view.chill[side] },
-    st && { k: view.storm[side] ? 'storm' : 'static', dim: st === 'gap' },
-    view.burning[side] && { k: 'burn' },
-    view.exposed[side] > 0 && { k: 'exposed', ms: view.exposed[side] },
-    view.fog[side] > 0 && { k: 'fog', ms: view.fog[side], n: view.fogShots?.[side] },
-    view.noHeal[side] > 0 && { k: 'noHeal', ms: view.noHeal[side] },
-    view.glacier[side] > 0 && { k: 'glacier', ms: view.glacier[side] },
+    st && !(mark?.el === 'L') && { k: 'static', dim: st === 'gap' },
+    view.burning[side] && mark?.el !== 'F' && { k: 'burn' },
     view.regen[side] && { k: 'regen', good: true },
-    view.mirror[side] > 0 && { k: 'mirror', ms: view.mirror[side], good: true },
     view.shroud[side] > 0 && { k: 'shroud', ms: view.shroud[side], good: true },
-    view.guard[side] > 0 && { k: 'guard', ms: view.guard[side], good: true },
+    (view.blessed?.[side] ?? 0) > 0 && { k: 'blessed', ms: view.blessed[side], good: true },
   ] as (It | false | null | undefined)[]).filter((x): x is It => !!x)
   // Each timer's length = its value when it first showed (or grew).
   const seen = new Set(items.map((t) => t.k))
@@ -820,11 +805,20 @@ export function StatusRow({ view, side, hand = false, max = 5 }: { view: CombatV
   return (
     <div className="status-row">
       {shown.map((t) => (
-        <span key={t.k} className={`st-icon ${t.good ? 'good' : 'bad'} ${t.dim ? 'dim' : ''}`} title={ICON_NAMES[t.k]}>
+        <span key={t.k} className={`st-icon ${t.good ? 'good' : 'bad'} ${t.dim ? 'dim' : ''} ${t.els ? 'mark' : ''}`} title={ICON_NAMES[t.k]} style={t.el ? ({ '--mark': ELEMENTS[t.el].color } as React.CSSProperties) : undefined}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d={iconPath(t.k)} />
           </svg>
           {t.n !== undefined && <b>{t.n}</b>}
+          {t.els && (
+            <b className="mark-els" aria-label={`Reacts with ${t.els.join(' ')}`}>
+              {t.els.map((e) => (
+                <em key={e} style={{ color: ELEMENTS[e].color }}>
+                  {e}
+                </em>
+              ))}
+            </b>
+          )}
           {t.ms !== undefined && (
             <i style={{ width: `${Math.min(1, t.ms / (peaks.current[t.k] || 1)) * 100}%` }} />
           )}
@@ -840,9 +834,9 @@ export function StatusRow({ view, side, hand = false, max = 5 }: { view: CombatV
 }
 
 /** Why a fighter can't act right now, and for how long (null = free). Your own shows on your hand. */
-export function canActState(view: CombatView, side: Fid, whiff = false): { k: HandState; ms: number } | null {
+export function canActState(view: CombatView, side: Fid): { k: HandState; ms: number } | null {
   const locked = view.locked?.[side] ?? 0
-  if (locked > 0) return { k: whiff ? 'whiffed' : 'interrupted', ms: locked }
+  if (locked > 0) return { k: 'frozen', ms: locked }
   if (view.silenced[side] > 0) return { k: 'silenced', ms: view.silenced[side] }
   if ((view.staggered?.[side] ?? 0) > 0) return { k: 'staggered', ms: view.staggered[side] }
   if (view.fizzled[side] > 0) return { k: 'fizzled', ms: view.fizzled[side] }
@@ -858,7 +852,7 @@ export function IconLegend({ keys }: { keys: RowIcon[] }) {
     <ul className="icon-legend">
       {keys.map((k) => (
         <li key={k}>
-          <span className={`st-icon ${k === 'regen' || k === 'aegis' || k === 'mirror' || k === 'shroud' || k === 'guard' || k === 'recover' ? 'good' : 'bad'}`}>
+          <span className={`st-icon ${k === 'regen' || k === 'aegis' || k === 'blessed' || k === 'shroud' || k === 'recover' ? 'good' : 'bad'}`}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d={iconPath(k)} />
             </svg>

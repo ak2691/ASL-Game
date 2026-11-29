@@ -4,15 +4,14 @@
 // small popup to type that spell's time (Nov 26: the old bar under the section could open off screen).
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { COMBO_INFO, ELEMENTS, chargeInfo, shapesFor, spellName } from './spells'
+import { ELEMENTS, chargeInfo, shapesFor, spellName } from './spells'
 import { SHAPE_PATHS } from './shapePaths'
-import { DUMMY_COMBOS, DUMMY_ELEMENTS, SPELL_PCT } from './settings'
+import { DUMMY_ELEMENTS, SPELL_PCT } from './settings'
 import { dummyTimes } from './battle'
 
 /** One section per element, plus one for all the combos. */
 const GROUPS = [
   ...DUMMY_ELEMENTS.map((el) => ({ id: el, name: ELEMENTS[el].name, color: ELEMENTS[el].color, els: [el] })),
-  ...(DUMMY_COMBOS.length ? [{ id: 'C', name: 'Combos', color: COMBO_INFO.color, els: DUMMY_COMBOS }] : []),
 ]
 
 /** A spell's whole cast (sign + draw + ready) in seconds at a share of its default time. */

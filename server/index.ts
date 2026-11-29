@@ -23,7 +23,7 @@ import { readStroke, type Pt, type ShapeModel } from '../apps/web/src/shapes.ts'
 import { db, setupDatabase, startCleanup } from './db.ts'
 import { addMatchToTotals, backfillTotals, totalsOf } from './totals.ts'
 import { NEW_PLAYER, rate, type Glicko } from './glicko.ts'
-import { PLACEMENTS, RANKED_UNLOCK } from '../apps/web/src/ranks.ts'
+import { PLACEMENTS, RANKED_OPEN, RANKED_UNLOCK } from '../apps/web/src/ranks.ts'
 import { accountOf, handleAuth, sameOrigin, type Account } from './auth.ts'
 import { createSocial } from './social.ts'
 
@@ -163,8 +163,6 @@ function sendState(room: Room) {
   // work out per player, unless someone needs the whole state (just started, or a new socket).
   const raw: Record<string, unknown> = { ...view, paused, conn, bots: botInfo ?? {} }
   for (const k of COUNTDOWNS) raw[k] = endTimes(view[k], at)
-  const powerEnds = room.combat.powerEnds(at) // like the countdowns: when each weakened element is back to full power
-  raw.power = powerEnds
   let changed = false
   for (const [k, v] of Object.entries(raw)) {
     const j = JSON.stringify(v)
@@ -182,7 +180,6 @@ function sendState(room: Room) {
     const names = Object.fromEntries(room.seats.filter((x) => x.fid).map((x) => [map[x.fid!] ?? x.fid!, x.player?.name ?? guestName(x.token)]))
     const fields: StateFields = { ...hideShrouded(viewFor(view, s.fid)), paused, conn: mine, bots, names }
     for (const k of COUNTDOWNS) fields[k] = endTimes(fields[k], at)
-    fields.power = Object.fromEntries(Object.entries(powerEnds).map(([id, r]) => [map[id] ?? id, r]))
     // The message is put together from each field's JSON, which is also what's compared.
     let d = ''
     for (const [k, v] of Object.entries(fields)) {
@@ -568,6 +565,7 @@ async function enqueue(ws: WebSocket, token: string, mode: Mode, size: Size) {
     if (at && (at.room.phase === 'fighting' || at.room.phase === 'countdown')) return sendQueue(ws, { state: 'off', note: 'Your teammate is in a match.' })
   }
   const guest = socks.some((w) => !playerOf(w))
+  if (!RANKED_OPEN && mode === 'ranked') return socks.forEach((w) => sendQueue(w, { state: 'off', note: 'Ranked is coming soon.' }))
   if (guest && mode === 'ranked') return socks.forEach((w) => sendQueue(w, { state: 'off', note: tokens.length > 1 ? 'Everyone in the party must be signed in for Ranked.' : 'Sign in to play Ranked.' }))
   const members: Member[] = []
   try {

@@ -1,14 +1,9 @@
-// The spellbook (Nov 25): How to cast + Spell Info in one book. One spell per page: the drawing and sign on the
+// The spellbook: How to cast + Spell Info in one book (rules: plans/reactions.md, plans/spell-redesign.md). One spell per page: the drawing and sign on the
 // left, how to cast it and what it does on the right (a two-page spread on desktop, one page on a phone).
 // Ribbons jump to chapters; arrows, swipes and arrow keys turn pages. Numbers come from combat.ts.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  HEAL, REGEN, AEGIS_DRAIN, AEGIS_HP, GLACIER_DMG, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SHOTS, STORM, SUNFIRE, THERMAL,
-  TWILIGHT_MS, DOOM_DMG, DOOM_MS, DOOM_LIFT, SHROUD_MS, EXECUTE, BURN, CHILL, CHILL_MS, CHILL_HEAVY_MS, COUNTER_SILENCE_MS, FIZZLE_LOCK_MS, PRISON_CHILL,
-  PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, STATIC_CUTOFF, COUNTER_CUTOFF, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, POWER_FLOOR, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, INTERRUPT_LOCK_MS, WHIFF_MS,
-  SIG_HIT,
-} from './combat'
-import { COMBO, COMBO_CHARGES, COMBO_MIX, COMBO_SHAPE, COMBOS_ON, COUNTER, ELEMENTS, SIGNATURE } from './spells'
+import { COUNTER_SILENCE_MS, FIZZLE_LOCK_MS, MARK_NAMES, PARRY_MISS_MS, READY_LIFE_MS, REACTION_NAMES, V2, reactionOf } from './combat'
+import { COUNTER, ELEMENTS, SIGNATURE } from './spells'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
 import { loadDrawHand } from './settings'
 import { Chevron, HomeButton } from './HomeCorner'
@@ -49,41 +44,42 @@ const SignShape = ({ signs, shape, color }: { signs: string[]; shape: string; co
   </div>
 )
 
-const ATTACK_DOES: Record<string, (p: 0 | 1) => string> = {
-  F: (p) => `Burns them for ${BURN[p]} over 1.5 s.`,
-  I: (p) => `Chills them: the next hit they take does +${CHILL[p] * 100}%, for ${s(p ? CHILL_HEAVY_MS : CHILL_MS)}.`,
-  W: () => 'Heals you half the damage it deals.',
-  E: () => 'No effect, but it hits the hardest.',
-  L: (p) => `Static on them: ${STATIC_PULSES[p]} pulse${STATIC_PULSES[p] > 1 ? 's' : ''}, on 0.5 s, off 1 s. Their throws fizzle while it's on.`,
+const pc = (f: number) => `${Math.round(f * 100)}%`
+const MARK_DOES: Record<string, string> = {
+  F: `Burning: ${V2.burnTicks.reduce((a, b) => a + b, 0)} damage over ${s(V2.markMs)}, growing.`,
+  I: 'Chilled: their pips refill at half speed.',
+  W: 'Soaked: the next mark they leave washes away.',
+  L: "Static: their throws fizzle while the sparks are lit.",
+  E: `Rooted: their spells are easier to parry (${V2.parryWindow * V2.rootedParry} ms instead of ${V2.parryWindow}).`,
+}
+const reactsWith = (el: string) => ['F', 'I', 'W', 'E', 'L'].filter((e) => reactionOf(el, e)).map((e) => ELEMENTS[e].name).join(', ')
+
+const SIGS: Record<string, { name: string; does: string }> = {
+  F: { name: 'Meteor', does: 'Leaves Burning or sets off a reaction. On Burning, the burn doubles and starts over.' },
+  I: { name: 'Frozen Prison', does: `Silences them for ${s(V2.prisonSilenceMs)}, then leaves Chilled or sets off a reaction.` },
+  W: { name: 'Tidal Wave', does: `Heals you ${V2.tidalHeal} and turns their mark into Soaked.` },
+  E: { name: 'Earthquake', does: 'Knocks off their charge, then leaves Rooted or sets off a reaction.' },
+  L: { name: 'Thunderbolt', does: "Keeps their mark from fading. With no mark, a long Static." },
 }
 
-const SIGS: Record<string, { name: string; dmg: number; does: string }> = {
-  F: { name: 'Meteor', dmg: SIG_HIT.flame, does: 'Burns them for 18 over 2.5 s. The most total damage of any signature.' },
-  I: { name: 'Frozen Prison', dmg: SIG_HIT.cage, does: `Stuns them for ${s(PRISON_SILENCE_MS)}, whatever their element, then chills: their next hit taken does +${PRISON_CHILL * 100}%, for ${s(CHILL_HEAVY_MS)}.` },
-  W: { name: 'Tidal Wave', dmg: SIG_HIT.spiral, does: `Heals you ${TIDAL_HEAL}.` },
-  E: { name: 'Earthquake', dmg: SIG_HIT.battlements, does: 'At 100% Earth power, knocks off their charge and readied spell.' },
-  L: { name: 'Thunderbolt', dmg: SIG_HIT.zigzag7, does: "Static on them: 3 pulses, on 0.5 s, off 0.8 s. Their throws fizzle while it's on." },
-}
-
-const COMBO_DOES: Record<string, { dmg: number; does: string }> = {
-  magma: { dmg: MAGMA[0], does: `Burns them for ${MAGMA[1]} over 5 s.` },
-  storm: { dmg: STORM.hit, does: `Storm on them: ${STORM.count} pulses of ${STORM.pulse}, on 0.35 s, off 0.6 s. A throw while it's on fizzles and costs them ${STORM.zap}.` },
-  glacier: { dmg: GLACIER_DMG, does: `Arrives after ${s(GLACIER_MS)} and can't be parried. Only a Fire + Ice combo counterspell stops it.` },
-  twilight: { dmg: 0, does: `For ${s(TWILIGHT_MS)}, you take ${TWILIGHT_GUARD * 100}% less damage and they take +${TWILIGHT_EXPOSE * 100}%.` },
-  steam: { dmg: STEAM_HIT, does: `Their next ${STEAM_SHOTS} attacks miss, for up to ${s(STEAM_MS)}.` },
-  thermal: { dmg: THERMAL.hit, does: `Burns them for ${THERMAL.burn} and chills them: their next hit taken does +${THERMAL.chill * 100}%, for ${s(THERMAL.chillMs)}. The strongest chill.` },
-  plasma: { dmg: PLASMA.hit, does: `Burns them for ${PLASMA.burn}, knocks off their charge, and drops their elements and parry to ${PLASMA.cap * 100}% power.` },
-  sunfire: { dmg: SUNFIRE[0], does: `Burns them for ${SUNFIRE[1]} over 6 s and heals you the same.` },
-  grave: { dmg: GRAVE.hit, does: `No healing or armor for them, for ${s(GRAVE.ms)}. A Heal clears it but heals nothing.` },
-}
+const REACTIONS: { a: string; b: string; ender: boolean; does: string }[] = [
+  { a: 'F', b: 'E', ender: true, does: `Burns them for ${V2.magma} over 4 s.` },
+  { a: 'F', b: 'I', ender: true, does: `${V2.thermal} damage. The spell that sets it off can't be parried.` },
+  { a: 'I', b: 'E', ender: true, does: `${V2.shatter} damage. Breaks Aegis and Blessed.` },
+  { a: 'F', b: 'L', ender: true, does: `${V2.plasma} damage. Knocks off their charge and empties that element.` },
+  { a: 'W', b: 'L', ender: false, does: `A static rhythm for ${s(V2.stormMs)}: their throws fizzle while it's lit.` },
+  { a: 'I', b: 'W', ender: false, does: `They can't sign, draw or throw for ${s(V2.freezeMs)}.` },
+  { a: 'W', b: 'E', ender: false, does: 'Their next spell flies at half speed: easy to parry.' },
+  { a: 'I', b: 'L', ender: false, does: `No parry for ${s(V2.hailMs)}, plus static.` },
+]
 
 const MAGIC: { el: 'A' | 'U'; shape: string; name: string; does: string; chips: string[] }[] = [
-  { el: 'A', shape: 'star', name: 'Heal', does: 'Heals you at once. At 100% Angelic power, it also clears your curses. Under a Grave, it clears the Grave and heals nothing.', chips: [`+${HEAL} HP`] },
-  { el: 'A', shape: 'hourglass', name: 'Regen', does: 'Heals you over 2.5 s, more than Heal. A counterspell ends it.', chips: [`+${REGEN.amount * REGEN.ticks} HP`, '2.5 s'] },
-  { el: 'A', shape: 'aegis', name: 'Aegis', does: `Armor that soaks direct hits, draining ${AEGIS_DRAIN} a second. Can't recast while it lasts.`, chips: [`${AEGIS_HP} armor`] },
-  { el: 'U', shape: 'scythe', name: 'Doom', does: `They take ${DOOM_DMG} unless they throw a spell at ${DOOM_LIFT * 100}%+ power within ${s(DOOM_MS)}.`, chips: [`${DOOM_DMG} dmg`, s(DOOM_MS)] },
-  { el: 'U', shape: 'veil', name: 'Shroud', does: "Hides your charge and drawing from them.", chips: [s(SHROUD_MS)] },
-  { el: 'U', shape: 'blade', name: 'Execute', does: 'Double damage if they have a curse when it lands: burning, chilled, static, Doomed and more.', chips: [`${EXECUTE.base} dmg`, `${EXECUTE.cursed} cursed`] },
+  { el: 'A', shape: 'star', name: 'Heal', does: 'Heals you at once and clears your mark, Doom and static.', chips: [`+${V2.heal} HP`] },
+  { el: 'A', shape: 'hourglass', name: 'Regenerate', does: `Heals you over ${s(V2.regen.ticks * 500)}. A counterspell ends it.`, chips: [`+${V2.regen.amount * V2.regen.ticks} HP`] },
+  { el: 'A', shape: 'aegis', name: 'Aegis', does: `Armor that soaks direct hits, draining ${V2.aegisDrain} a second, plus Blessed: the next reaction or Execute on you fizzles (${s(V2.blessedMs)}).`, chips: [`${V2.aegis} armor`] },
+  { el: 'U', shape: 'scythe', name: 'Doom', does: `They must land a spell within ${s(V2.markMs)} or take ${V2.doomDmg}. No healing while Doomed.`, chips: [`Costs ${V2.hpCost.scythe} HP`] },
+  { el: 'U', shape: 'veil', name: 'Shroud', does: 'Hides your charge and drawing from them.', chips: [s(V2.shroudMs), `Costs ${V2.hpCost.veil} HP`] },
+  { el: 'U', shape: 'blade', name: 'Execute', does: `${V2.execute.marked} on a marked or Doomed target (it uses the mark up), ${V2.execute.base} otherwise. Backfires if countered.`, chips: [`Costs ${V2.hpCost.blade} HP`] },
 ]
 
 /** ASL "5" (open hand) and "1" (pointing), cut from the public-domain Gallaudet sheet on Wikimedia (public/hands). */
@@ -101,25 +97,6 @@ const parryArt = (
     <span className="book-parry-hand"><span className="book-pusher"><Hand kind="open" flip size={92} /></span></span>
   </div>
 )
-/** Interrupt: the signing hand pushed at the camera, no drawing; the drawing hand smaller behind. */
-const InterruptArt = () => {
-  const r = isDrawRight()
-  return (
-    <div className="book-two-hands" style={{ flexDirection: r ? 'row' : 'row-reverse' }}>
-      <div className="book-push-sign" style={{ color: ELEMENTS.W.color }}>
-        <span className="book-pusher">
-          <span style={{ display: 'inline-block', transform: r ? undefined : 'scaleX(-1)' }}>
-            <Sign l="W" size={120} />
-          </span>
-        </span>
-        <span className="book-push-lines" aria-hidden />
-      </div>
-      <span className="book-back-hand">
-        <Hand kind="point" flip={r} size={80} />
-      </span>
-    </div>
-  )
-}
 /** Throw: the signing hand opened to a 5 and pushed at the camera; the drawing hand smaller behind. */
 const ThrowArt = () => {
   const r = isDrawRight()
@@ -137,17 +114,36 @@ const ThrowArt = () => {
     </div>
   )
 }
-/** Power: the same chips a fight shows on your status row (only elements below full power appear). */
-const powerArt = (
+/** Pips: the dots a fight shows under your health bar (only elements below full appear). */
+const pipsArt = (
   <div className="book-power-demo">
-    <div className="power-chips">
-      {[['F', 70], ['I', 40], ['W', 85]].map(([e, v]) => (
-        <span key={e as string} style={{ '--el': ELEMENTS[e as string].color } as React.CSSProperties}>
-          {e} {v}
+    <div className="power-grid pip-grid">
+      {[['F', 1], ['I', 0], ['W', 2]].map(([e, v]) => (
+        <span key={e as string} className={v === 0 ? 'empty' : ''} style={{ '--el': ELEMENTS[e as string].color } as React.CSSProperties}>
+          <b>{e}</b>
+          <i className="pips">
+            {[0, 1, 2].map((k) => (
+              <i key={k} className={k < (v as number) ? 'on' : ''} />
+            ))}
+          </i>
         </span>
       ))}
     </div>
-    <small>Power left, shown under your health bar. Elements at full power don't show.</small>
+    <small>Pips left, shown under your health bar. Full elements don't show.</small>
+  </div>
+)
+const ReactionArt = ({ a, b }: { a: string; b: string }) => (
+  <div className="book-art">
+    <div className="book-signs">
+      <span style={{ color: ELEMENTS[a].color }}>
+        <Sign l={a} size={64} />
+      </span>
+      <span>
+        <b>+</b>
+        <Sign l={b} size={64} />
+      </span>
+    </div>
+    <small className="book-status-note">A mark of one, then a heavy or signature of the other (either order)</small>
   </div>
 )
 
@@ -199,31 +195,20 @@ const cycle = (
 type StatusInfo = { icon: RowIcon; name: string; effect: string; stats: string[]; good?: boolean }
 const GROUPS: { name: string; rows: StatusInfo[] }[] = [
   {
-    name: 'Damage',
+    name: 'Marks',
     rows: [
-      { icon: 'burn', name: 'Burning', effect: 'Takes damage every 0.5 s.', stats: [`Light ${BURN[0]}, heavy ${BURN[1]} over 1.5 s`, `Magma ${MAGMA[1]} over 5 s`, `Sunfire ${SUNFIRE[1]} over 6 s, heals the caster`, `Thermal ${THERMAL.burn}, Plasma ${PLASMA.burn} over 2 s`] },
-      { icon: 'chill', name: 'Chilled', effect: 'The next hit you take does more.', stats: [`Light +${CHILL[0] * 100}% for ${s(CHILL_MS)}`, `Heavy +${CHILL[1] * 100}% for ${s(CHILL_HEAVY_MS)}`, `Frozen Prison +${PRISON_CHILL * 100}% for ${s(CHILL_HEAVY_MS)}`, `Thermal Shock +${THERMAL.chill * 100}% for ${s(THERMAL.chillMs)}`] },
-    ],
-  },
-  {
-    name: 'Pulses',
-    rows: [
-      { icon: 'static', name: 'Static', effect: "Throwing while it's on fizzles your spell.", stats: ['On 0.5 s, off 1 s (Thunderbolt off 0.8 s)', `Pulses: light ${STATIC_PULSES[0]}, heavy ${STATIC_PULSES[1]}, Thunderbolt 3`, `From: Lightning at ${STATIC_CUTOFF * 100}%+ power`] },
-      { icon: 'storm', name: 'Storm', effect: `${STORM.pulse} damage each time it's on.`, stats: [`On 0.35 s, off 0.6 s, ${STORM.count} times`, `Throwing while it's on fizzles and costs ${STORM.zap}`, 'From: Storm'] },
+      { icon: 'burn', name: 'Burning', effect: 'Takes damage every 0.5 s, growing.', stats: [s(V2.markMs), 'From: Fire'] },
+      { icon: 'chill', name: 'Chilled', effect: 'Pips refill at half speed.', stats: [s(V2.markMs), 'From: Ice'] },
+      { icon: 'soak', name: 'Soaked', effect: 'The next mark you leave washes away.', stats: [s(V2.markMs), 'From: Water'] },
+      { icon: 'static', name: 'Static', effect: "Throwing while it's lit fizzles your spell.", stats: ['On 0.5 s, off 1 s', 'From: Lightning, Storm, Hailstorm'] },
+      { icon: 'root', name: 'Rooted', effect: 'Your spells are easier to parry.', stats: [`${V2.parryWindow * V2.rootedParry} ms window`, 'From: Earth'] },
     ],
   },
   {
     name: "Can't act",
     rows: [
-      { icon: 'silenced', name: 'Stunned', effect: "Can't draw or charge until their next hit. Charge lost.", stats: [`Up to ${s(COUNTER_SILENCE_MS)}`, 'From: their counterspell'] },
-      { icon: 'silenced', name: 'Frozen', effect: "Can't draw or charge.", stats: [s(PRISON_SILENCE_MS), 'From: Frozen Prison'] },
-      { icon: 'interrupted', name: 'Interrupted', effect: "Can't sign, draw or throw.", stats: [s(INTERRUPT_LOCK_MS), 'From: their interrupt'] },
-    ],
-  },
-  {
-    name: 'Your mistakes',
-    rows: [
-      { icon: 'whiffed', name: 'Whiffed', effect: "Can't sign, draw or throw.", stats: [s(WHIFF_MS), 'From: your interrupt missing'] },
+      { icon: 'silenced', name: 'Silenced', effect: "Can't draw or charge until their next hit. Charge lost.", stats: [`Up to ${s(COUNTER_SILENCE_MS)}`, 'From: their counterspell, Frozen Prison'] },
+      { icon: 'frozen', name: 'Frozen', effect: "Can't sign, draw or throw.", stats: [s(V2.freezeMs), 'From: Freeze'] },
       { icon: 'fizzled', name: 'Fizzled', effect: "Can't throw. Charge lost.", stats: [s(FIZZLE_LOCK_MS), 'From: a bad drawing or a late throw'] },
       { icon: 'staggered', name: 'Staggered', effect: "Can't throw or parry.", stats: [s(PARRY_MISS_MS), 'From: a missed parry'] },
     ],
@@ -231,32 +216,28 @@ const GROUPS: { name: string; rows: StatusInfo[] }[] = [
   {
     name: 'Curses',
     rows: [
-      { icon: 'doom', name: 'Doomed', effect: `Take ${DOOM_DMG} when it runs out.`, stats: [s(DOOM_MS), `Lift it: throw a spell at ${DOOM_LIFT * 100}%+ power`, 'From: Doom'] },
-      { icon: 'exposed', name: 'Exposed', effect: `Take +${TWILIGHT_EXPOSE * 100}% damage.`, stats: [s(TWILIGHT_MS), 'From: Twilight'] },
-      { icon: 'fog', name: 'Fogged', effect: 'Your attacks miss.', stats: [`${s(STEAM_MS)} or ${STEAM_SHOTS} attacks`, 'From: Steam'] },
-      { icon: 'noHeal', name: 'Grave', effect: 'No healing or armor.', stats: [s(GRAVE.ms), 'From: Grave'] },
+      { icon: 'doom', name: 'Doomed', effect: `Take ${V2.doomDmg} when it runs out. No healing.`, stats: [s(V2.markMs), 'Lift it: land a spell', 'From: Doom'] },
+      { icon: 'slow', name: 'Slowed', effect: 'Your next spell flies at half speed.', stats: [s(V2.mudMs), 'From: Mudslide'] },
     ],
   },
   {
     name: 'Buffs',
     rows: [
-      { icon: 'regen', name: 'Regenerating', effect: `Heals ${REGEN.amount} every 0.5 s.`, stats: [`${(REGEN.ticks * 0.5).toString()} s`, 'Ended by a counterspell', 'From: Hourglass'], good: true },
-      { icon: 'aegis', name: 'Aegis', effect: `${AEGIS_HP} armor that soaks direct hits.`, stats: [`Drains ${AEGIS_DRAIN} a second`, 'From: Aegis'], good: true },
-      { icon: 'guard', name: 'Guarded', effect: `Take ${TWILIGHT_GUARD * 100}% less damage.`, stats: [s(TWILIGHT_MS), 'From: Twilight'], good: true },
-      { icon: 'shroud', name: 'Shrouded', effect: "They can't see your charge or drawing.", stats: [s(SHROUD_MS), 'From: Shroud'], good: true },
+      { icon: 'regen', name: 'Regenerating', effect: `Heals ${V2.regen.amount} every 0.5 s.`, stats: [s(V2.regen.ticks * 500), 'Ended by a counterspell', 'From: Regenerate'], good: true },
+      { icon: 'aegis', name: 'Aegis', effect: `${V2.aegis} armor that soaks direct hits.`, stats: [`Drains ${V2.aegisDrain} a second`, 'From: Aegis'], good: true },
+      { icon: 'blessed', name: 'Blessed', effect: 'The next reaction or Execute on you fizzles.', stats: [s(V2.blessedMs), 'Shatter breaks it', 'From: Aegis'], good: true },
+      { icon: 'shroud', name: 'Shrouded', effect: "They can't see your charge or drawing.", stats: [s(V2.shroudMs), 'From: Shroud'], good: true },
     ],
   },
 ]
 /** Every status on one page: its icons as the fight shows them (tap one to read it below). The lockouts share
  *  one symbol in a fight, so they share one icon here too, and its entry lists every cause. */
-const LOCKOUTS = GROUPS.filter((g) => g.name === "Can't act" || g.name === 'Your mistakes').flatMap((g) => g.rows)
+const LOCKOUTS = GROUPS.filter((g) => g.name === "Can't act").flatMap((g) => g.rows)
 type Entry = { key: string; icon: RowIcon; good?: boolean; group: string; rows: StatusInfo[]; compact?: boolean }
 const ENTRIES: Entry[] = GROUPS.flatMap((g): Entry[] =>
-  g.name === 'Your mistakes'
-    ? []
-    : g.name === "Can't act"
-      ? [{ key: 'lockouts', icon: 'silenced', group: "Can't act", rows: LOCKOUTS, compact: true }]
-      : g.rows.map((r) => ({ key: r.name, icon: r.icon, good: r.good, group: g.name, rows: [r] })),
+  g.name === "Can't act"
+    ? [{ key: 'lockouts', icon: 'silenced', group: "Can't act", rows: LOCKOUTS, compact: true }]
+    : g.rows.map((r) => ({ key: r.name, icon: r.icon, good: r.good, group: g.name, rows: [r] })),
 )
 function StatusSpread({ ch }: { ch: { name: string; color: string } }) {
   const [k, setK] = useState(0)
@@ -316,37 +297,28 @@ const PAGES: Page[] = [
   { ch: 'basics', title: 'Charge', art: <div className="book-signs wrap">{[...ATTACK_ELS, 'A', 'U'].map((l) => <span key={l} className="book-sign-cap" style={{ color: ELEMENTS[l].color }}><Sign l={l} size={68} /><small>{ELEMENTS[l].name}</small></span>)}</div>, how: 'Sign a letter with one hand and hold it.', does: 'Your hand charges with that element. Open all five fingers and hold to drop it.' },
   { ch: 'basics', title: 'Draw', art: <DrawDemo />, how: "Keep holding the letter. Trace a shape with your other hand's index finger.", does: 'Open your signing hand to finish. The yellow dot is one place to start: any start or direction works.' },
   { ch: 'basics', title: 'Throw', art: <ThrowArt />, how: 'Open your signing hand to a 5, then push it at the camera.', does: `Push within ${s(READY_LIFE_MS)} of drawing, or the spell fizzles.` },
-  { ch: 'basics', title: 'Who beats who', art: cycle, how: 'Each element beats the next one, round the circle. Angelic and Unholy beat each other.', does: 'Counter or interrupt with the element that beats theirs.' },
+  { ch: 'basics', title: 'Pips', art: pipsArt, how: `Each element has ${V2.pips} pips, and so does parry. Lights, heavies and counterspells use 1, signatures ${V2.sigPips}.`, does: `One comes back every ${s(V2.refillMs)}. From an empty element a spell does ${pc(V2.emptyPower)} damage and nothing else. Unholy costs HP instead.`, chips: [`${V2.pips} each`, `+1 every ${s(V2.refillMs)}`] },
+  { ch: 'basics', title: 'Who beats who', art: cycle, how: 'Each element beats the next one, round the circle. Angelic and Unholy beat each other.', does: 'Counter with the element that beats theirs.' },
   ...ATTACK_ELS.flatMap((el): Page[] => [
-    { ch: 'elements', title: `${ELEMENTS[el].name} light`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="line" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw one line.`, does: ATTACK_DOES[el](0), chips: [`${PUNCH[el][0]} dmg`, 'Fast'] },
-    { ch: 'elements', title: `${ELEMENTS[el].name} heavy`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="h" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw an H.`, does: ATTACK_DOES[el](1), chips: [`${PUNCH[el][1]} dmg`, 'Slower'] },
+    { ch: 'elements', title: `${ELEMENTS[el].name} light`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="line" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw one line.`, does: `Leaves ${MARK_NAMES[el]} on a target with no mark.`, chips: [`${V2.punch[el][0]} dmg`, 'Fast'] },
+    { ch: 'elements', title: `${ELEMENTS[el].name} heavy`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="h" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw an H.`, does: `On a mark it reacts with (${reactsWith(el)}): a reaction. Otherwise it leaves ${MARK_NAMES[el]}.${el === 'W' ? ` Heals you ${V2.waterHeavyHeal}.` : ''}`, chips: [`${V2.punch[el][1]} dmg`, 'Slower'] },
   ]),
-  ...ATTACK_ELS.map((el): Page => ({ ch: 'signatures', title: SIGS[el].name, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape={SIGNATURE[el]} color={ELEMENTS[el].color} />, how: `Sign ${el}, draw the ${SIGS[el].name}.`, does: SIGS[el].does, chips: [`${SIGS[el].dmg} dmg`] })),
+  ...ATTACK_ELS.map((el): Page => ({ ch: 'signatures', title: SIGS[el].name, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape={SIGNATURE[el]} color={ELEMENTS[el].color} />, how: `Sign ${el}, draw the ${SIGS[el].name}.`, does: SIGS[el].does, chips: [`${V2.sig[SIGNATURE[el]]} dmg`, `${V2.sigPips} pips`] })),
+  ...ATTACK_ELS.map((el): Page => ({ ch: 'marks', title: MARK_NAMES[el], color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="line" color={ELEMENTS[el].color} />, how: `Left by ${ELEMENTS[el].name}. One mark at a time, ${s(V2.markMs)} each.`, does: `${MARK_DOES[el]} Reacts with ${reactsWith(el)}.` })),
+  ...REACTIONS.map((r): Page => ({ ch: 'reactions', title: REACTION_NAMES[reactionOf(r.a, r.b)!], art: <ReactionArt a={r.a} b={r.b} />, how: `${ELEMENTS[r.a].name} + ${ELEMENTS[r.b].name}. ${r.ender ? 'An ender: big damage.' : 'An extender: a window to keep going (one per chain).'}`, does: r.does, chips: [`Heavy ${pc(V2.heavyReaction)}`, 'Signature 100%'] })),
   ...MAGIC.map((m): Page => ({ ch: 'magic', title: m.name, color: ELEMENTS[m.el].color, art: <SignShape signs={[m.el]} shape={m.shape} color={ELEMENTS[m.el].color} />, how: `Sign ${m.el}, draw the ${m.name}.`, does: m.does, chips: m.chips })),
-  ...(COMBOS_ON
-    ? Object.keys(COMBO_SHAPE).map((c): Page => ({
-        ch: 'combos',
-        title: COMBO_CHARGES[c].name,
-        color: COMBO_CHARGES[c].color,
-        art: <SignShape signs={[COMBO, ...COMBO_MIX[c]]} shape={COMBO_SHAPE[c]} color={COMBO_CHARGES[c].color} />,
-        how: `Sign C, ${COMBO_MIX[c].map((l) => ELEMENTS[l].name).join(', then ')}. Then draw.`,
-        does: COMBO_DOES[c].does,
-        chips: COMBO_DOES[c].dmg ? [`${COMBO_DOES[c].dmg} dmg`] : [],
-      }))
-    : []),
-  { ch: 'defense', title: 'Counterspell', art: <SignShape signs={['W']} shape={COUNTER} color={ELEMENTS.W.color} />, how: 'They charge Fire? Water beats Fire: sign W, draw a circle with a diagonal line through it, push.', does: `If they still hold the element yours beats, they're stunned until your next hit, up to ${s(COUNTER_SILENCE_MS)}. Any element's counterspell stops a heal.`, chips: [`Stun up to ${s(COUNTER_SILENCE_MS)}`, `Needs ${COUNTER_CUTOFF * 100}%+ power`] },
-  { ch: 'defense', title: 'Interrupt', art: <InterruptArt />, how: 'They charge Fire? Sign W and push it at the camera. No drawing.', does: `Their spell fizzles and they can't act for ${s(INTERRUPT_LOCK_MS)}. If it misses, you can't act for ${s(WHIFF_MS)}. Doesn't stop heals.`, chips: [`Lock ${s(INTERRUPT_LOCK_MS)}`, `Miss ${s(WHIFF_MS)}`, `Needs ${COUNTER_CUTOFF * 100}%+ power`] },
-  { ch: 'defense', title: 'Parry', art: parryArt, how: `Push both hands at the camera in the last ${PARRY_WINDOWS.light} ms before a spell hits you.`, does: `Parry timer in the Training dummy shows that moment. Each parry, hit or miss, lowers your parry's power ${POWER_STEP * 100}%: at 70%, 70% goes back and 30% hits you.`, chips: [`Miss: stagger ${s(PARRY_MISS_MS)}`] },
-  { ch: 'status', title: 'Power', art: powerArt, how: "Each cast, counters included, lowers that element's power.", does: `At 70%, a 24 damage heavy does 17. Burns, chills and heals shrink too.`, chips: [`-${POWER_STEP * 100}% a throw`, `-${POWER_STEP * 50}% light, Angelic or interrupt`, `Lowest ${POWER_FLOOR * 100}%`, `+${POWER_STEP * 100}% every ${s(POWER_DECAY_MS)}`] },
-  { ch: 'status', title: 'Statuses', art: null, spread: (ch) => <StatusSpread ch={ch} />, how: 'Icons under each health bar. Red edge hurts you, green helps.', does: 'The bar under an icon is its time left. Low-power spells give weaker, shorter statuses. A full-power Heal clears curses.' },
+  { ch: 'defense', title: 'Counterspell', art: <SignShape signs={['W']} shape={COUNTER} color={ELEMENTS.W.color} />, how: 'They charge Fire? Water beats Fire: sign W, draw a circle with a diagonal line through it, push.', does: `If they still hold the element yours beats, they're silenced until your next hit, up to ${s(COUNTER_SILENCE_MS)}, and get your mark. Any element's counterspell stops a heal.`, chips: [`Silence up to ${s(COUNTER_SILENCE_MS)}`] },
+  { ch: 'defense', title: 'Parry', art: parryArt, how: `Push both hands at the camera in the last ${V2.parryWindow} ms before a spell hits you.`, does: `It goes back at full power, then ${pc(V2.reflect[1])}. Each push uses a parry pip. Parry timer in the Training dummy shows that moment.`, chips: [`Miss: stagger ${s(PARRY_MISS_MS)}`, `Rooted foe: ${V2.parryWindow * V2.rootedParry} ms`] },
+  { ch: 'status', title: 'Statuses', art: null, spread: (ch) => <StatusSpread ch={ch} />, how: 'Icons under each health bar. Red edge hurts you, green helps.', does: 'The bar under an icon is its time left. A Heal clears your mark, Doom and static.' },
 ]
 
 const CHAPTERS: { id: string; name: string; color: string }[] = [
   { id: 'basics', name: 'Basics', color: '#ff9f1c' },
   { id: 'elements', name: 'Elements', color: '#ff5470' },
   { id: 'signatures', name: 'Signatures', color: '#6c63ff' },
+  { id: 'marks', name: 'Marks', color: '#f783ac' },
+  { id: 'reactions', name: 'Reactions', color: '#2ec4b6' },
   { id: 'magic', name: 'Angelic & Unholy', color: '#ffd23f' },
-  ...(COMBOS_ON ? [{ id: 'combos', name: 'Combos', color: '#2ec4b6' }] : []),
   { id: 'defense', name: 'Defense', color: '#4dabf7' },
   { id: 'status', name: 'Status', color: '#b197fc' },
 ]

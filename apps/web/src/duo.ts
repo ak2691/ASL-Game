@@ -68,20 +68,20 @@ export interface DuoFloor {
   habit: string // the tower line: what the pair does
 }
 
-const NUMBERS: (keyof AiStyle)[] = ['every', 'setupDelay', 'speed', 'ramp', 'react', 'reactMs', 'circle', 'miss', 'capitalize', 'reroll', 'spamCounter', 'spamAt', 'stun', 'read', 'heal', 'dodge', 'healPunish', 'drop', 'smart', 'comboCounter', 'parry', 'parrySig', 'parryAim', 'reparry', 'bail', 'feintRead', 'fizzlePunish', 'feint']
+const NUMBERS: (keyof AiStyle)[] = ['every', 'speed', 'ramp', 'parry']
 const ALL_EL = ['F', 'I', 'W', 'E', 'L']
 
 export const DUO_FLOORS: DuoFloor[] = [
   { pair: [{ who: 'bram', skill: 'pebble', kit: 'pebble' }, { who: 'pip', skill: 'pebble', kit: 'ember' }], plan: 'focus', strength: 0.7, slow: 1.8, habit: 'Both hit the same one of you' },
-  { pair: [{ who: 'ivy', skill: 'pebble', kit: 'ember', mod: { habit: undefined } }, { who: 'rowan', skill: 'pebble', kit: 'ember', mod: { els: ['W', 'E', 'L'], habit: undefined } }], plan: 'sync', strength: 0.8, slow: 1.3, habit: 'Their spells land together' },
+  { pair: [{ who: 'ivy', skill: 'pebble', kit: 'ember', }, { who: 'rowan', skill: 'pebble', kit: 'ember', mod: { els: ['W', 'E', 'L'] } }], plan: 'sync', strength: 0.8, slow: 1.3, habit: 'Their spells land together' },
   { pair: [{ who: 'hollis', skill: 'pebble', kit: 'frost' }, { who: 'bruno', skill: 'pebble', kit: 'pebble', mod: { els: ['E', 'F', 'W'], moves: { line: 10, h: 80, signature: 10 } } }], plan: 'setup', strength: 0.8, slow: 1.3, habit: 'She chills, he hits' },
   { pair: [{ who: 'alden', skill: 'ember', kit: 'cleric', mod: { healBelow: 0.25, healGap: 12000 } }, { who: 'wren', skill: 'ember', kit: 'cleric', mod: { els: ['W', 'F', 'L'], healBelow: 0.25, healGap: 12000 } }], plan: 'exam', examOf: ['cover', 'focus', 'sync', 'setup'], strength: 0.5, slow: 1.35, habit: 'Exam: they heal each other' },
   { pair: [{ who: 'morwen', skill: 'frost', kit: 'hexer' }, { who: 'nyx', skill: 'frost', kit: 'zealot' }], plan: 'curse', strength: 0.45, slow: 1.4, lag: 700, habit: 'One curses, the other finishes' },
   { pair: [{ who: 'ito', skill: 'zealot', kit: 'tide' }, { who: 'kai', skill: 'zealot', kit: 'pebble', mod: { els: ['F', 'L', 'E'], moves: { line: 10, h: 60, signature: 30 }, habitStrength: 0.7 } }], plan: 'bait', strength: 0.6, slow: 1.15, habit: 'Kai shows off, Ito punishes' },
   { pair: [{ who: 'vell', skill: 'warden', kit: 'warden' }, { who: 'quill', skill: 'warden', kit: 'warden', mod: { els: ['I', 'W', 'L', 'E'] } }], plan: 'stagger', strength: 0.6, slow: 1.2, habit: 'They take turns' },
-  { pair: [{ who: 'rook', skill: 'warden', kit: 'adept' }, { who: 'juno', skill: 'warden', kit: 'adept', mod: { combos: ['storm', 'sunfire', 'thermal'], comboRate: 0.18, habit: 'combo' } }], plan: 'exam', examOf: ['swap', 'swap', 'focus', 'curse', 'bait', 'stagger', 'setup'], strength: 0.45, slow: 1.3, lag: 800, habit: 'Exam: hit one, the other hits back' },
+  { pair: [{ who: 'rook', skill: 'warden', kit: 'adept' }, { who: 'juno', skill: 'warden', kit: 'adept', mod: { magicRate: 0.2 } }], plan: 'exam', examOf: ['swap', 'swap', 'focus', 'curse', 'bait', 'stagger', 'setup'], strength: 0.45, slow: 1.3, lag: 800, habit: 'Exam: hit one, the other hits back' },
   { pair: [{ who: 'gideon', skill: 'magus', kit: 'magus' }, { who: 'glass', skill: 'archmage', kit: 'lich' }], plan: 'punish', strength: 0.35, slow: 1.3, habit: 'She learns you, he punishes' },
-  { pair: [{ who: 'archwizard', skill: 'lich', kit: 'ascendant' }, { who: 'bramx', skill: 'lich', kit: 'pebble', mod: { els: ALL_EL, moves: { line: 15, h: 55, signature: 30 }, magic: ['aegis', 'scythe', 'veil', 'blade'], healBelow: 0.3, habitStrength: 0.35, combos: ['magma', 'glacier', 'grave', 'thermal'], comboRate: 0.2 } }], plan: 'final', strength: 0.35, slow: 1.2, habit: 'Final exam: they change plans when you do' },
+  { pair: [{ who: 'archwizard', skill: 'lich', kit: 'ascendant' }, { who: 'bramx', skill: 'lich', kit: 'pebble', mod: { els: ALL_EL, moves: { line: 15, h: 55, signature: 30 }, magic: ['aegis', 'scythe', 'veil', 'blade'], healBelow: 0.3, habitStrength: 0.35, magicRate: 0.2 } }], plan: 'final', strength: 0.35, slow: 1.2, habit: 'Final exam: they change plans when you do' },
 ]
 export const DUO_TOP = DUO_FLOORS.length
 /** How much tougher the bots are than you (HP). */
@@ -281,10 +281,10 @@ export class DuoBots {
       case 'stagger':
         return { target: pickFocus(), hurry: false }
       case 'setup': {
-        // The first sets up on its own player; the second goes after whoever is chilled, at once.
+        // The first sets up on its own player; the second goes after whoever is marked, at once.
         if (k === 0) return { target: own, hurry: false }
-        const chilled = h.find((x) => (v.chill[x] ?? 0) > 0 || (v.exposed[x] ?? 0) > 0)
-        return chilled ? { target: chilled, hurry: true } : { target: partner.lens.target, hurry: false }
+        const marked = h.find((x) => !!v.mark[x])
+        return marked ? { target: marked, hurry: true } : { target: partner.lens.target, hurry: false }
       }
       case 'curse': {
         if (k === 0) return { target: own, hurry: false }
@@ -324,7 +324,7 @@ export class DuoBots {
       if (this.humans.includes(bolt.by) && this.bots.some((b) => b.id === bolt.to)) this.hitPartner[bolt.to] = { by: bolt.by, at: now }
     }
     for (const x of this.humans) {
-      const cursed = (v.doom[x] ?? 0) > 0 || (v.noHeal[x] ?? 0) > 0 || (v.exposed[x] ?? 0) > 0
+      const cursed = (v.doom[x] ?? 0) > 0 || !!v.mark[x]
       if (!cursed) delete this.cursedSince[x]
       else this.cursedSince[x] ??= now
     }

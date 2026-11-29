@@ -1,9 +1,8 @@
 // Training dummy with a second enemy (Overview.md, "Team modes"): you against two dummies, each with
 // its own spells. Nobody can be hurt. The fight engine supports teams; this is the first use of it.
-import { signsFor } from './spells'
 import { Combat, type Fid, type FighterSpec } from './combat'
 import type { BotInfo } from './duo'
-import { DUMMY_EVERY_MS, dummyParry, dummyPick, dummySpell, signTimes, spellOf, type Arena, type OppCast, type Snapshot } from './battle'
+import { DUMMY_EVERY_MS, dummyParry, dummyPick, dummySpell, spellOf, validPool, type Arena, type OppCast, type Snapshot } from './battle'
 
 export const FOES: Fid[] = ['enemy', 'enemy2'] // left, right
 const JITTER = 0.2
@@ -14,7 +13,7 @@ const SPECS: FighterSpec[] = [
   { id: 'enemy2', team: 'enemy', maxHp: Infinity },
 ]
 
-type BotCast = ReturnType<typeof spellOf> & { start: number; ends: number; signs?: { at: number; el: string }[] }
+type BotCast = ReturnType<typeof spellOf> & { start: number; ends: number }
 
 export interface TeamSnapshot extends Snapshot {
   casts: Record<Fid, OppCast | null> // each dummy's spell in progress
@@ -35,7 +34,7 @@ export class TeamArena implements Arena {
   private knockedSeen: Record<Fid, number> = {}
 
   reset() {
-    this.combat = new Combat({ fighters: SPECS })
+    this.combat = new Combat({ fighters: SPECS, suddenDeath: false })
     this.restartCasts()
   }
   setAttacking(on: boolean) {
@@ -88,18 +87,16 @@ export class TeamArena implements Arena {
       this.nextAt[id] = now + this.gapMs / 2
     }
     this.knockedSeen[id] = knocked
-    const pool = this.pools[id] ?? []
+    const pool = validPool(this.pools[id] ?? [])
     if (!this.casts[id] && pool.length && now >= (this.nextAt[id] ?? 0) && !this.combat.isSilenced(id, now)) {
       const [el, shape] = dummyPick(pool, this.combat.view(now).shroud[id] > 0)
       const sp = dummySpell(el, shape, ((this.spellPct[`${el}:${shape}`] ?? 100) * this.castPct) / 10000)
-      const signs = signsFor(el) // a combo: C, then its two letters right after, then it draws
-      this.casts[id] = { ...sp, start: now, ends: now + sp.chargeMs + sp.drawMs + sp.readyMs, signs: signTimes(sp, signs, now) }
+      this.casts[id] = { ...sp, start: now, ends: now + sp.chargeMs + sp.drawMs + sp.readyMs }
       // Aimed as it starts, so you can see it's coming at you.
       this.combat.aim(id, el === 'A' ? null : 'player')
-      this.combat.sign(id, signs[0], now)
+      this.combat.sign(id, el, now)
     }
     const c = this.casts[id]
-    while (c?.signs?.length && now >= c.signs[0].at) this.combat.sign(id, c.signs.shift()!.el, now)
     if (c) this.combat.drawing(id, now)
     if (c && now >= c.ends) {
       this.casts[id] = null
