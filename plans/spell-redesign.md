@@ -45,7 +45,7 @@ from counterspells (rewarded with a mark), parry, and disrupting marks that answ
 | **Fire** | Relentless | **Burning:** grows until cleansed or consumed, so they can't wait it out | Damage, pressure | Protect itself: no shields, no slowing |
 | **Ice** | Precision | **Chilled:** pips refill at half speed (Nov 29; was a smaller parry window) | Locks, punishing | Big damage on its own |
 | **Water** | Flow | **Soaked:** the next mark they'd leave washes away (once; Nov 29), so their next setup fails | Sustain, changing marks | Burst damage |
-| **Lightning** | Tempo | **Static:** throws fizzle in pulses | Speed, breaking rhythm | Damage over time, staying power |
+| **Lightning** | Tempo | **Static:** in each pulse, no throws, counters or parries | Speed, breaking rhythm | Damage over time, staying power |
 | **Earth** | Weight | **Rooted (new):** their spells are easier to parry; see below | Huge hits, defense | Speed: the slowest spells |
 
 **Rooted, exactly (revised Nov 29):** while it lasts, the foe's parry window against every spell they throw is
@@ -57,6 +57,8 @@ Earth now has a mark, so it's no longer the hub. Each mark removes a *different*
 itself is never removed by a mark; it stays the universal answer.
 
 ## 4. Base reactions (decided Nov 29; one result per pair, either order)
+
+> **Superseded Nov 30:** the current reactions, their effects and the flow rule are in `plans/combos.md`.
 
 | Pair | Reaction | Role |
 |---|---|---|
@@ -94,7 +96,7 @@ The light and heavy drawings stay shared (line, H); the signature stays unique.
 | Fire | Burning | Hit + Burning | **Meteor:** big hit; on a Burning target it grows the burn (extend) |
 | Ice | Chilled | Hit + Chilled | **Frozen Prison:** short silence + Chilled (extender) |
 | Water | Soaked | Hit + small heal | **Tidal Wave:** hit + heal; turns their mark into Soaked (convert) |
-| Lightning | Static, fastest flight | Longer Static | **Thunderbolt:** keeps their current mark from fading (extend) |
+| Lightning | Static, fastest flight | Longer Static | **Thunderbolt:** sets off the reaction and the mark stays (Nov 30; was: keeps the mark from fading) |
 | Earth | Rooted | Big hit + Rooted | **Earthquake:** huge hit, knocks their charge off |
 
 **Defense with your own spells:** each mark answers a way of playing. They feint a lot: Rooted. They parry
@@ -121,7 +123,7 @@ made cheap stops even easier).
 - **Mirror stays off:** a free reflect would take the skill out of parry.
 - Can't: deal damage worth speaking of.
 
-**Unholy: forbidden pacts (risk and dread; kit decided Nov 29).** Unholy spells cost **your HP instead of pips**,
+**Unholy: forbidden pacts (risk and dread; kit decided Nov 29).** (Nov 30: Unholy now costs **1 pip** each, like Angelic; HP costs were one more thing to track.) Unholy spells cost **your HP instead of pips**,
 like a warlock's Life Tap. Name and U sign stay. Always available, but
 dangerous when you're low.
 - **Doom (scythe):** marks them **Doomed:** they must land a cast in time or take damage, and they can't heal
@@ -222,7 +224,7 @@ light then heavy kills in a median of about 61 s against a defender who stops a 
 |---|---|
 | HP | 350 (unchanged) |
 | Mark length | 4 s, every mark and Doomed |
-| Pips | 3 per element and parry; 1 refills every 4 s; empty = 30% damage, no effects |
+| Pips | 3 per element and parry; 1 refills every 3 s; not enough = the cast fails, nothing spent, 0.5 s can't act |
 | Combo scaling | Second reaction in a chain at 60%; one extender per chain; a chain ends after 3 s without a reaction on that target |
 | Flight | Light 0.32 s (Lightning light 0.25 s), heavy 0.70 s, signature 0.85 s |
 | Counterspell | Silence until your next hit, at most 3 s, plus your mark |
@@ -235,7 +237,7 @@ light then heavy kills in a median of about 61 s against a defender who stops a 
 | Fire | 6 + Burning (ticks 2, 3, 4, 5 per s) | 16 + Burning | Meteor 30; on Burning, the burn doubles and refreshes |
 | Ice | 5 + Chilled (no parry) | 14 + Chilled | Frozen Prison 22 + 1 s silence + Chilled |
 | Water | 5 + Soaked (no marks) | 14 + heal 6 + Soaked | Tidal Wave 24 + heal 24; turns their mark into Soaked |
-| Lightning | 5 + Static (1 pulse) | 14 + Static (3 pulses) | Thunderbolt 26; refreshes their current mark to full |
+| Lightning | 5 + Static (1 pulse) | 14 + Static (3 pulses) | Thunderbolt 26; reacts and the mark stays (full 4 s) |
 | Earth | 8 + Rooted | 20 + Rooted | Earthquake 36 + knocks their charge off |
 
 Static pulses: on 0.5 s, off 1 s.
@@ -256,12 +258,35 @@ Static pulses: on 0.5 s, off 1 s.
 **Angelic** (pips): Heal 30 + cleanse (on Doomed: cleanse only). Regenerate 60 over 3 s; a counter ends it.
 Aegis 40 armor draining 4 a second, plus Blessed (fizzles the next reaction or Execute; up to 8 s).
 
-**Unholy** (HP; needs more HP than the cost): Doom costs 12: Doomed for 4 s; no cast landed in time = 30
+**Unholy** (Nov 30: 1 pip each, Doomed 2 s; was HP: Doom 12, Shroud 8, Execute 15) Doom costs 12: Doomed for 4 s; no cast landed in time = 30
 damage; no healing while Doomed. Shroud costs 8: hidden 5 s. Execute costs 15: 50 on a marked target
 (consumes the mark), 15 unmarked; countered, you take half.
 
 **Removed numbers:** wear stacks, the 70% and 100% thresholds, chill's damage bonus, interrupt lock and whiff,
 all combo numbers.
+
+## 10b. Timing links (decided Nov 29)
+
+Reactions are the scripted payoff; **links** are the unscripted skill on top. Statuses open time windows, and a
+spell that lands inside one can't be answered. Flight times are fixed and visible (light 0.32 s, Lightning light
+0.25 s, heavy 0.7 s, signature 0.85 s), so the skill is releasing early enough to land in the window: like a
+link in a fighting game, timed to 25 ms server ticks.
+
+| Window | Length | What they can't do |
+|---|---|---|
+| Static pulse (Static mark, Storm, Hailstorm) | 0.5 s on, 1 s off (Storm 0.5/0.6) | Throw, counter or parry. Signing and drawing still work |
+| Freeze | 0.8-1.2 s | Anything |
+| Hailstorm | 1.7-2.5 s | Parry (plus its static) |
+| Mudslide | Their next spell | Their spell flies at half speed: the defender's window |
+
+- **Not taught or labeled** (user, Nov 29): no "Linked!" callout and no tutorial card. The game only says what each
+  status does; players find the links themselves, like fighting-game combos. Map: `plans/combos.md`.
+- **No anti-loop rule for now** (user, Nov 29): getting hit by effects is a pattern to read and answer (counter
+  the Lightning charge, parry the light that brings Static, Heal to cleanse). Watch silence chains in playtests.
+- Setting off a reaction uses the mark up, so detonating Static ends its pulses: land the detonator inside a
+  pulse, and the window closes after the cash-out.
+- Example route: Lightning light (Static) -> a light in the gap for chip -> Ice heavy timed to land as the next
+  pulse lights (unparryable, Hailstorm: no parry for 2.5 s) -> signature into the no-parry window.
 
 ## 11. Sim plan
 
@@ -277,7 +302,7 @@ all combo numbers.
 | Reactions per match | About 6-15 |
 | Execute landing in time when tried | 60-80% |
 | Heal cleansing against a heavy detonator | 40-60% |
-| Casts from an empty element | Under 10% |
+| Casts failed for want of pips | Under 10% |
 | Any one spell's share of damage | Under 25% |
 | Chains that reach an ender | 30-60% |
 
@@ -291,7 +316,7 @@ all combo numbers.
 - Lights only mark an unmarked target; only heavies and up detonate.
 - Combo scaling: each reaction in an unbroken chain is weaker, one extender per chain, counted per target.
 - Earth gets Rooted (their spells are easier to parry, section 3; was an element lock).
-- Unholy is forbidden pacts: costs HP instead of pips.
+- Unholy is forbidden pacts: costs 1 pip each (Nov 30; was HP).
 - No wards and no counter-hits.
 - The sign-and-push interrupt is removed; interrupting lives on as spell effects that cost a drawing.
 - Soaked: the next mark they'd leave washes away (once). Changed from "no marks while it lasts", which allowed a permanent lock.

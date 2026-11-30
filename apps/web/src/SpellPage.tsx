@@ -7,6 +7,7 @@ import { directionLetter, passesGate } from './rules'
 import { getTracker, type Handed } from './trackers'
 import { BadFrameGuard, LandmarkSmoother } from './smoothing'
 import { Spellbook } from './Spellbook'
+import { MiniBook } from './MiniBook'
 import { AllyViewSlab, BarSideSlab, DrawingZoomSlab, PushSlab, SignDelaySlab, SlabChoice, SlabSection, SlabSlider, VolumeSlab } from './SettingRows'
 import { loadShapeModel, pathLength, readStroke, shapeFeatures, type Pt } from './shapes'
 import { BEATS, COUNTER, ELEMENTS, chargeInfo, shortCharge, shortShape, isValidSpell, shapesFor, spellName, elementOfSign } from './spells'
@@ -26,7 +27,7 @@ import { BOOK, GEAR, HomeButton, Icon } from './HomeCorner'
 
 const RESET = 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5'
 import { OnlineArena, duoProgress, setOnlineFlag, type LobbyInfo } from './online'
-import { Tutorial } from './Tutorial'
+import { Tutorial, type TutHands } from './Tutorial'
 import { DuoTower } from './DuoTower'
 import { DUO_CHARS, DUO_TOP, duoLine, type BotInfo } from './duo'
 
@@ -97,6 +98,14 @@ const PARRY_COOLDOWN_MS = 500
 const parryPendingGrowth = () => 1 + (getPushGrowth() - 1) / 2
 const MIN_STROKE_PALMS = 0.8 // shorter strokes fizzle (too short to be a shape). Was 1.2: lines (one segment) had to be far bigger than a W
 const NOISE_STROKE_PALMS = 0.5 // shorter still = just settling the hand, ignored (no fizzle)
+// Tutorial book: a fist scrolls the card this fast (px per ms).
+const FIST_SCROLL = 0.35
+const FISTS_MS = 500 // both fists held this long = next
+/** All four fingers folded (each tip no farther from the wrist than its knuckle). */
+function isFist(h: NormalizedLandmark[], W: number, H: number) {
+  const d = (a: number, b: number) => Math.hypot((h[a].x - h[b].x) * W, (h[a].y - h[b].y) * H, (h[a].z - h[b].z) * W)
+  return [[8, 5], [12, 9], [16, 13], [20, 17]].every(([tip, mcp]) => d(tip, 0) < 1.1 * d(mcp, 0))
+}
 const PARRY_FLASH_MS = 800 // "Reflected" / "Destroyed" stays on your hand this long
 const DROPOUT_MS = 150
 const REHOLD_MS = 100 // ...or keep holding it this long after the throw (charges again without letting go). Was 400; a whiffed interrupt now carries the spam cost
@@ -133,13 +142,20 @@ const playerHandOf = (label: 'Left' | 'Right'): Hand => {
   const flipped = handedVotes.flipped >= handedVotes.straight
   return (label === 'Left') === flipped ? 'right' : 'left'
 }
-/** Which hand signs and which draws. The hand you set to draw always draws: MediaPipe says which hand is
- *  which (its left/right label). Only when it isn't sure (hands crossing, overlapping) does each hand keep
- *  its role by following where it was last frame; the next clear frame puts any mix-up right again.
- *  The video isn't mirrored, so the player's right hand is on the left of the frame (smaller x). */
-function splitHands(hands: NormalizedLandmark[][], handed: Handed[], signHand: Hand, prev: { sign: Wrist; draw: Wrist }) {
+/** Which hand signs and which draws. A hand keeps its role by following where it was last frame (`prev`).
+ *  A new hand gets its role from its side of the frame (hands come up on their own side; the video isn't
+ *  mirrored, so the player's right hand is on the left of the frame). MediaPipe's left/right label is only a
+ *  correction: it must disagree, clearly and with the hands apart, for SWAP_FRAMES frames in a row. (Trusting
+ *  it for a lone hand put the draw role on the wrong hand: its label is often wrong for a hand seen from the back.) */
+const SWAP_FRAMES = 8
+type Roles = { sign: Wrist; draw: Wrist; signT: number; drawT: number; against: number }
+const ROLE_FORGET_MS = 600 // a hand gone this long forgets where it was
+function splitHands(hands: NormalizedLandmark[][], handed: Handed[], signHand: Hand, prev: Roles, now: number) {
   const signLeftInFrame = signHand === 'right'
   const sure = (i: number) => (handed[i]?.label && handed[i].score >= HANDED_SURE ? handed[i].label : null)
+  const pSign = now - prev.signT < ROLE_FORGET_MS ? prev.sign : null
+  const pDraw = now - prev.drawT < ROLE_FORGET_MS ? prev.draw : null
+  const d = (h: NormalizedLandmark[], w: { x: number; y: number }) => Math.hypot(h[0].x - w.x, h[0].y - w.y)
   // Two "hands" on top of each other are one hand found twice (a ghost after a blur): keep the surer one.
   if (hands.length >= 2) {
     const c = (h: NormalizedLandmark[]) => ({ x: (h[0].x + h[9].x) / 2, y: (h[0].y + h[9].y) / 2 })
@@ -156,30 +172,35 @@ function splitHands(hands: NormalizedLandmark[][], handed: Handed[], signHand: H
     const [a, b] = [hands[ia], hands[ib]]
     const la = sure(ia)
     const lb = sure(ib)
-    // Learn the label convention from the first clear frames (hands well apart, labels disagree), then
-    // keep it: crossing your hands to aim later can't unlearn it. Hands start uncrossed, so the hand on
-    // the frame's left is the player's right.
+    const apart = b[0].x - a[0].x > 0.2
+    // Learn the label convention from the first clear frames (hands well apart, labels disagree).
     if (la && lb && la !== lb && b[0].x - a[0].x > 0.25 && handedVotes.flipped + handedVotes.straight < HANDED_LEARN) {
       if (la === 'Left') handedVotes.flipped++
       else handedVotes.straight++
     }
-    if (la && lb && la !== lb) return playerHandOf(la) === signHand ? { sign: a, draw: b } : { sign: b, draw: a }
-    if (la && !lb) return playerHandOf(la) === signHand ? { sign: a, draw: b } : { sign: b, draw: a }
-    if (lb && !la) return playerHandOf(lb) === signHand ? { sign: b, draw: a } : { sign: a, draw: b }
-    // Not sure which is which: follow where each hand was last frame.
-    if (prev.sign && prev.draw) {
-      const d = (h: NormalizedLandmark[], w: { x: number; y: number }) => Math.hypot(h[0].x - w.x, h[0].y - w.y)
-      return d(a, prev.sign) + d(b, prev.draw) <= d(b, prev.sign) + d(a, prev.draw) ? { sign: a, draw: b } : { sign: b, draw: a }
-    }
-    return signLeftInFrame ? { sign: a, draw: b } : { sign: b, draw: a }
+    const aSigns = (yes: boolean) => (yes ? { sign: a, draw: b } : { sign: b, draw: a })
+    const bySide = aSigns(signLeftInFrame)
+    const byLabel = la && lb && la !== lb ? aSigns(playerHandOf(la) === signHand) : null
+    let byPrev: { sign: NormalizedLandmark[]; draw: NormalizedLandmark[] } | null = null
+    if (pSign && pDraw) byPrev = aSigns(d(a, pSign) + d(b, pDraw) <= d(b, pSign) + d(a, pDraw))
+    else if (pSign) byPrev = aSigns(d(a, pSign) <= d(b, pSign))
+    else if (pDraw) byPrev = aSigns(d(b, pDraw) <= d(a, pDraw))
+    if (!byPrev) return apart ? bySide : (byLabel ?? bySide)
+    // Kept roles, unless the labels (agreeing with the sides) keep saying otherwise.
+    const fix = byLabel && apart && byLabel.sign === bySide.sign ? byLabel : null
+    if (fix && fix.sign !== byPrev.sign) {
+      if (++prev.against >= SWAP_FRAMES) {
+        prev.against = 0
+        return fix
+      }
+    } else prev.against = 0
+    return byPrev
   }
+  prev.against = 0
   if (hands.length === 0) return { sign: null, draw: null }
   const h = hands[0]
-  const l = sure(0)
-  if (l) return playerHandOf(l) === signHand ? { sign: h, draw: null } : { sign: null, draw: h }
-  const near = (w: Wrist) => (w ? Math.hypot(w.x - h[0].x, w.y - h[0].y) : Infinity)
-  const ds = near(prev.sign)
-  const dd = near(prev.draw)
+  const ds = pSign ? d(h, pSign) : Infinity
+  const dd = pDraw ? d(h, pDraw) : Infinity
   const isSign = Math.min(ds, dd) < 0.25 ? ds <= dd : signLeftInFrame === h[0].x < 0.5
   return isSign ? { sign: h, draw: null } : { sign: null, draw: h }
 }
@@ -212,6 +233,10 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   const [menu, setMenu] = useState<null | 'main' | 'help' | 'leave' | 'dummy' | 'forfeit' | 'chat'>(null)
   const menuRef = useRef(menu)
   menuRef.current = menu
+  // Mini Spellbook (Nov 30): stays open while you fight; the page throttles only while it's being scrolled or dragged.
+  const [miniBook, setMiniBook] = useState(false)
+  const bookBusyAt = useRef(-1e9)
+  const bookApi = useMemo(() => ({ onClose: () => setMiniBook(false), onBusy: () => void (bookBusyAt.current = performance.now()) }), [])
   const [camInfo, setCamInfo] = useState<CameraInfo | null>(null)
   // Two hands: which hand draws (the other one signs). Defaults to the hand you didn't pick to sign with.
   const [drawHand, setDrawHand] = useState<Hand>(() => loadDrawHand())
@@ -248,7 +273,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   team.pools = { enemy: dummyPool, enemy2: dummyPool2 }
   // Dummy pace (both dummies): cast time as a % of the default, and the time between casts.
   const [pace, setPaceState] = useState(() => (tut ? { castPct: 100, gapMs: GAP_MS.def, parryPct: 0, spellPct: {}, template: null } : loadDummyPace()))
-  dummy.current.castPct = team.castPct = pace.castPct
+  const tutSlow = useRef(false) // tutorial counter try: the dummy draws slowly
+  dummy.current.castPct = team.castPct = tutSlow.current ? 250 : pace.castPct
   dummy.current.gapMs = team.gapMs = pace.gapMs
   dummy.current.parryPct = team.parryPct = pace.parryPct
   dummy.current.spellPct = team.spellPct = pace.spellPct
@@ -333,10 +359,13 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   const dummyPools = useMemo((): [string[], string[]] => [dummyPool, dummyPool2], [dummyPool, dummyPool2])
   // Tutorial "Try it": the dummy throws heavy Earth for you to parry, or two dummies to aim at.
   // Nothing here is saved: leaving the try puts the dummy back the way it was.
-  const tutorialTry = (kind: 'parry' | 'two' | null) => {
+  const tutHands = useRef<TutHands | null>(null) // set by the tutorial: pushes, fist scrolling, and whether spells work
+  const tutorialTry = (kind: 'parry' | 'counter' | 'two' | null) => {
     setTwoFoes(kind === 'two', false)
-    dummy.current.pool = kind === 'parry' ? ['E:h'] : dummyPool
-    setDummyAttacks(kind === 'parry')
+    dummy.current.pool = kind === 'parry' ? ['E:h'] : kind === 'counter' ? ['F:flame'] : dummyPool
+    tutSlow.current = kind === 'counter' // counter: it draws Meteor slowly
+    dummy.current.castPct = kind === 'counter' ? 250 : pace.castPct
+    setDummyAttacks(kind === 'parry' || kind === 'counter')
   }
   const [fight, setFight] = useState<Snapshot>(() => arena.current.update(0))
   useEffect(() => {
@@ -388,7 +417,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
       fightRef.current = snap
       // A menu covers the arena (Nov 26): the fight goes on, but the page redraws only MENU_REDRAW_MS apart, so
       // scrolling the menu isn't interrupted by a whole-page re-render every tick.
-      const redraw = !menuRef.current || t - drawnAt >= MENU_REDRAW_MS
+      const redraw = (!menuRef.current && t - bookBusyAt.current > 300) || t - drawnAt >= MENU_REDRAW_MS
       if (redraw) drawnAt = t
       if (redraw) setFight(snap)
       // Practice: the result screen turns on in the same render that ends the fight (a render later, the
@@ -571,10 +600,12 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         const drawSmoother = new LandmarkSmoother()
         let drawLast: { lm: NormalizedLandmark[]; t: number } | null = null
         const drawGuard = new BadFrameGuard()
-        const roles: { sign: Wrist; draw: Wrist } = { sign: null, draw: null }
+        const roles: Roles = { sign: null, draw: null, signT: 0, drawT: 0, against: 0 }
         let penDown = false // two hands: the pen, as the signing hand set it
         let penFlipSince: number | null = null // the signing hand has wanted the other pen state since then
         // Parry: each hand's recent sizes (never cleared by charges or strokes) and when it last pushed.
+        let scrollT = 0 // tutorial: last frame's time (fist scrolling)
+        let fistsSince: number | null = -1 // tutorial: both fists closed since (-1: used, or held from the start: open them first)
         let pSign: PalmSample[] = []
         let pDraw: PalmSample[] = []
         let signPushAt = -1e9
@@ -635,11 +666,11 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           // The signing hand is whichever one doesn't draw (the letter model reads it as that hand).
           const signHand: Hand = drawHandRef.current === 'right' ? 'left' : 'right'
           const all = await tracker2.detectAll(video, now)
-          const split = splitHands(all.image, all.handed, signHand, roles)
+          const split = splitHands(all.image, all.handed, signHand, roles, now)
           const found = split.sign
           const drawFound = split.draw
-          if (found) roles.sign = { x: found[0].x, y: found[0].y }
-          if (drawFound) roles.draw = { x: drawFound[0].x, y: drawFound[0].y }
+          if (found) Object.assign(roles, { sign: { x: found[0].x, y: found[0].y }, signT: now })
+          if (drawFound) Object.assign(roles, { draw: { x: drawFound[0].x, y: drawFound[0].y }, drawT: now })
           if (stopped) return
           let dLm: NormalizedLandmark[] | null = null
           // A wrecked frame (motion blur) is treated like a brief dropout: the pen holds, and the next good
@@ -855,7 +886,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
                 holdLetter = null
               }
             } else openHoldSince = null
-            if (canSwitch && !silenced && !myReady && !((view.locked?.player ?? 0) > 0)) {
+            if (canSwitch && !silenced && !myReady && !((view.locked?.player ?? 0) > 0) && (tutHands.current?.canCast() ?? true)) {
               // Not drawing: read the handshape as a letter, to charge an element.
               letter = pred.confidence >= CHARGE_PROB ? directionLetter(pred.letter, shapeLm) : ''
               if (letter && !passesGate(letter, shapeLm)) letter = '' // e.g. an open palm read as F
@@ -992,6 +1023,24 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
                 ctx.stroke()
               }
               ctx.shadowBlur = 0
+            }
+          }
+
+          // Tutorial book (not trying): a drawing-hand fist scrolls down, a signing-hand fist up; both or neither: still.
+          if (tutHands.current && !tutHands.current.canCast()) {
+            const sf = !!(found && lm && isFist(lm, W, H))
+            const df = !!(drawOk && dLm && isFist(dLm, W, H))
+            if (sf !== df) tutHands.current.scroll((df ? 1 : -1) * FIST_SCROLL * Math.min(now - scrollT, 100))
+            scrollT = now
+          }
+          // Tutorial: closing both fists (from not both) and holding FISTS_MS = next (a button: no repeat while held).
+          if (tutHands.current) {
+            const both = !!(found && lm && isFist(lm, W, H) && drawOk && dLm && isFist(dLm, W, H))
+            if (!both) fistsSince = null
+            else if (fistsSince === null) fistsSince = now
+            else if (now - fistsSince >= FISTS_MS && fistsSince > 0) {
+              fistsSince = -1 // used: open your hands to press again
+              tutHands.current.next()
             }
           }
 
@@ -1534,7 +1583,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
               {!tut && <OppStatus fight={fight} hint={mode === 'dummy' && aids.hint} />}
             </div>
           </div>}
-          {tut && <Tutorial fight={fight} onHome={goHome} drawHand={drawHand} onTry={tutorialTry} onMark={(el) => dummy.current.practiceMark(el)} />}
+          {tut && <Tutorial fight={fight} onHome={goHome} drawHand={drawHand} onTry={tutorialTry} onMark={(el, pulses) => dummy.current.practiceMark(el, pulses)} hands={tutHands} />}
           {/* Practice: picking an opponent, you're inside the tower (brick walls fill this half). It fades out as the fight starts. */}
           {mode === 'practice' && <div className={`tower-room ${fight.running || review ? '' : 'on'}`} aria-hidden="true" />}
           {mode === 'duo' && <div className={`tower-room ${duoIdle ? 'on' : ''}`} aria-hidden="true" />}
@@ -1589,6 +1638,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         )}
         {mode === 'practice' && review && countdownEnds && <b className="countdown result-countdown">{secsLeft(countdownEnds) || 1}</b>}
       </section>
+      {miniBook && <MiniBook {...bookApi} />}
       {menu === 'main' && (
         <div className="menu-overlay" onClick={() => setMenu(null)}>
           {/* The in-match menu (Nov 24): Resume up top, settings as rows with switches, the rest as small buttons. */}
@@ -1605,6 +1655,12 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
                 <button className="pm-tile" onClick={() => setMenu('help')}>
                   <Icon d={BOOK} />
                   Spellbook
+                </button>
+              )}
+              {!tut && (
+                <button className="pm-tile" onClick={() => (setMiniBook(true), setMenu(null))}>
+                  <Icon d="M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z" />
+                  Mini book
                 </button>
               )}
               {mode === 'practice' && fight.running && (

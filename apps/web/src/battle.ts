@@ -530,8 +530,8 @@ export class DummyArena implements Arena {
   private nextEnemyAt = 0
 
   /** Tutorial: mark the dummy so a reaction can be tried right away. */
-  practiceMark(el: string) {
-    this.combat.practiceMark('enemy', el, performance.now())
+  practiceMark(el: string, pulses = 1) {
+    this.combat.practiceMark('enemy', el, performance.now(), 'player', pulses)
   }
   reset() {
     this.combat = new Combat({ dummy: true, trainee: true, suddenDeath: false })

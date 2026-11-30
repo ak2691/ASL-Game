@@ -10,7 +10,7 @@ Built Nov 29 (branch `rules-v2`; these are the only rules there). The why behind
 - What the game is, and the checklist (section below).
 - Dropped: movement or lean-to-dodge, stricter drawings, push speed, drawing-quality grades.
 - Parked: guard (a rest-position block), until reactions settle.
-- Power becomes pips: 3 per element, every cast costs 1 (signatures 2), empty = weak with no effects, opponent shows only
+- Power becomes pips: 3 per element, every cast costs 1 (signatures 2), not enough = the cast fails (nothing spent), opponent shows only
   cracked elements (Nov 29; "Power: pips" below). Refill time and weak damage get tuned with the sim.
 - Playstyles (aggressor, punisher, controller), fight states, verbs (Nov 29; sections below).
 - Reaction rules: one result per pair, one mark at a time, lights and landed counters mark (Nov 29;
@@ -130,11 +130,10 @@ elements, drain the element that beats yours, no free parries) but you count the
   Angelic, Unholy, parry (landed or missed). The third cast in a row cracks the element.
 - Heavies cost the same 1 pip as a light (they're the detonators; their cost is drawing time). **Signatures cost
   2** (Nov 29): the big spell drains you, and Chilled's slower refill delays the next one.
-- Refill: 1 pip every ~4 s per element while below 3 (start value; tune with the sim).
-- Empty: the spell still goes out (the game never refuses an input), at ~30% damage (today's floor; tune).
-- **One rule:** with a pip, a spell is at full strength with all its effects. Empty (cracked): weak and no
-  effects. Counters fail, no mark, no reaction, Heal doesn't cleanse, Earthquake doesn't knock
-  down. An empty parry lets damage through.
+- Refill: 1 pip every 3 s per element (was 4) while below 3 (start value; tune with the sim).
+- **Hard resource (Nov 29, revised):** without enough pips the cast fails when the drawing finishes (a signature
+  needs 2), and so does a parry with no parry pip. Nothing is spent; you can't act for 0.5 s and your hand shows
+  NO PIPS. (Was: empty spells went out at 30% with no effects, a hidden penalty.)
 - Power is our spacing: their cracked elements show what they can't counter; your pips show what you can still
   threaten with. Chains spend pips, so long chains open you up.
 - Shown as pips by your own letters; on the opponent's card, only cracked elements.
@@ -150,7 +149,6 @@ elements, drain the element that beats yours, no free parries) but you count the
 - **Lights mark.** A light then a heavy is the basic two-hit (two pips).
 - **A landed counterspell leaves its element's mark.** The big opening earns one near-sure reaction (the silence
   ends on that hit). A parried spell marks whoever it lands on.
-- **No pip, no reaction:** a spell from an empty element doesn't mark or detonate, and the mark stays.
 - The detonator's size sets the reaction's size (heavy medium, signature full). Lights only mark an unmarked
   target and never detonate (Nov 29).
 

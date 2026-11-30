@@ -1,6 +1,6 @@
 // Online play: one WebSocket to the game server. The server runs the fight; this mirrors its
 // state for the page, relays your casting steps, and builds the opponent's cast from theirs.
-import { MAX_HP, type CombatView, type Fid } from './combat'
+import { MAX_HP, V2, type CombatView, type Fid } from './combat'
 import { spellOf, type Arena, type OppCast, type Pt01 } from './battle'
 import { COUNTDOWNS, type ClientMsg, type DuoRoom, type OppEvent, type PartyInfo, type QueueInfo, type SeatInfo, type ServerMsg, type StateFields } from './protocol'
 import type { BotInfo } from './duo'
@@ -73,14 +73,15 @@ const EMPTY_VIEW: CombatView = {
   fizzled: { player: 0, enemy: 0 },
   staggered: { player: 0, enemy: 0 },
   locked: { player: 0, enemy: 0 },
+  noPips: { player: 0, enemy: 0 },
   recover: { player: 0, enemy: 0 },
   mark: { player: null, enemy: null },
   rooted: { player: false, enemy: false },
   pips: { player: {}, enemy: {} },
   blessed: { player: 0, enemy: 0 },
   chain: { player: 0, enemy: 0 },
-  noParry: { player: 0, enemy: 0 },
-  slowed: { player: 0, enemy: 0 },
+  overcharged: { player: 0, enemy: 0 },
+  wall: { player: 0, enemy: 0 },
   notes: [],
   dealt: { player: 0, enemy: 0 },
   floats: [],
@@ -144,6 +145,8 @@ export class OnlineArena implements Arena {
   private droppedAt: number | null = null
   private view: CombatView = EMPTY_VIEW // the countdowns in it are filled in from `ends` when read
   private ends: Partial<Record<(typeof COUNTDOWNS)[number], Record<Fid, number>>> = {} // performance.now() end times (0 = none)
+  private markEnd: CombatView['mark'] = {} // each mark with `ms` = its performance.now() end time
+  private shieldEnd: Record<Fid, number> = {} // performance.now() time each Aegis runs out (0 = none)
   private frozenAt: number | null = null // paused: countdowns hold at this time
   private conn: Record<Fid, 'away' | 'left'> = {}
   private names: Record<Fid, string> = {} // players' names by fighter id (online)
@@ -355,6 +358,8 @@ export class OnlineArena implements Arena {
   private resetView() {
     this.view = EMPTY_VIEW
     this.ends = {}
+    this.markEnd = {}
+    this.shieldEnd = {}
     this.frozenAt = null
     this.conn = {}
     this.bots = {}
@@ -370,6 +375,8 @@ export class OnlineArena implements Arena {
       else if (!d.paused && this.frozenAt !== null) {
         const held = now - this.frozenAt
         for (const r of Object.values(this.ends)) for (const id in r) if (r[id]) r[id] += held
+        for (const m of Object.values(this.markEnd)) if (m) m.ms += held
+        for (const id in this.shieldEnd) if (this.shieldEnd[id]) this.shieldEnd[id] += held
         this.frozenAt = null
       }
       this.info = { ...this.info, paused: d.paused }
@@ -383,6 +390,14 @@ export class OnlineArena implements Arena {
       this.ends[k] = Object.fromEntries(Object.entries(r).map(([id, end]) => [id, end > 0 ? base + (end - at) : 0]))
       delete rest[k]
     }
+    if (rest.mark) {
+      this.markEnd = Object.fromEntries(Object.entries(rest.mark).map(([id, m]) => [id, m && { ...m, ms: base + (m.ms - at) }]))
+      delete rest.mark
+    }
+    if (rest.shield) {
+      this.shieldEnd = Object.fromEntries(Object.entries(rest.shield).map(([id, end]) => [id, end > 0 ? base + (end - at) : 0]))
+      delete rest.shield
+    }
     this.view = { ...this.view, ...rest }
     if (conn) this.conn = conn
     if (bots) this.bots = bots
@@ -394,6 +409,9 @@ export class OnlineArena implements Arena {
     const t = this.frozenAt ?? performance.now()
     const out: CombatView = { ...this.view }
     for (const [k, r] of Object.entries(this.ends)) out[k as (typeof COUNTDOWNS)[number]] = Object.fromEntries(Object.entries(r).map(([id, end]) => [id, end ? Math.max(0, Math.round(end - t)) : 0]))
+    // Armor left: it drains at V2.aegisDrain a second until its end time.
+    out.shield = Object.fromEntries(Object.entries(this.shieldEnd).map(([id, end]) => [id, end > t ? Math.round(((end - t) * V2.aegisDrain) / 1000) : 0]))
+    out.mark = Object.fromEntries(Object.entries(this.markEnd).map(([id, m]) => [id, m && m.ms > t ? { ...m, ms: Math.round(m.ms - t) } : null]))
     return out
   }
 

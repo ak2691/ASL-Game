@@ -31,7 +31,11 @@ const run = (c: Combat, from: number, to: number) => {
     t += 300
   }
   ok('pips: three casts empty the element', Math.floor(c.pipsOf('player', 'F', t)) === 0, `pips ${c.pipsOf('player', 'F', t).toFixed(2)}`)
-  ok('pips: empty means weak power', c.powerOf('player', 'F', t) === V2.emptyPower)
+  const before = c.pipsOf('player', 'F', t)
+  c.sign('player', 'F', t); c.drawing('player', t)
+  ok('pips: a cast without enough fails at the drawing', c.drew('player', 'line', t + 150) === null && c.view(t + 200).noPips.player > 0)
+  ok('pips: a failed cast spends nothing', c.pipsOf('player', 'F', t + 150) >= before)
+  ok('pips: no pips means no signing for a moment', !c.sign('player', 'I', t + 200) && c.sign('player', 'I', t + 200 + V2.noPipsMs))
   ok('pips: refill one every 4 s', Math.floor(c.pipsOf('player', 'F', t + V2.refillMs)) === 1)
 }
 
@@ -53,7 +57,7 @@ const run = (c: Combat, from: number, to: number) => {
   ok('Magma burns on', before - c.hp.enemy > V2.punch.E[1] + 10, `took ${before - c.hp.enemy}`)
 }
 
-// 5-6. Chain scaling and one extender per chain.
+// 5-6. Chains and one extender per chain.
 {
   const c = fresh()
   cast(c, 'player', 'W', 'line', 0) // Soaked
@@ -63,11 +67,11 @@ const run = (c: Combat, from: number, to: number) => {
   ok('Soaked + Lightning heavy = Storm, an extender', c.view(1500).chain.enemy === 1 && c.view(1500).static.enemy !== null)
   cast(c, 'player', 'I', 'line', 1600) // Chilled (thrown in a static gap? the enemy has static, not us)
   run(c, 1600, 2000)
-  cast(c, 'player', 'W', 'h', 2100) // Freeze (second extender: no lock)
+  cast(c, 'player', 'W', 'h', 2100) // Freeze (second extender: no re-Chill)
   run(c, 2100, 3000)
   const v = c.view(3000)
   ok('second reaction counts as chain 2', v.chain.enemy === 2)
-  ok('no second extender window in one chain (no Freeze lock)', v.locked.enemy === 0)
+  ok('no second extender effect in one chain (Freeze does not re-Chill)', v.mark.enemy === null)
 }
 
 // 7. Rooted: the foe's parry window against their spells doubles (no element lock).
@@ -127,7 +131,7 @@ const run = (c: Combat, from: number, to: number) => {
 {
   const c = fresh()
   cast(c, 'player', 'U', 'scythe', 0)
-  ok('Doom costs 12 HP', c.hp.player === 350 - V2.hpCost.scythe, `hp ${c.hp.player}`)
+  ok('Doom costs a pip, not HP', c.hp.player === 350 && c.view(200).pips.player.U === V2.pips - 1, `hp ${c.hp.player}`)
   run(c, 0, 1100)
   ok('Doomed blocks healing', (() => { const h = c.hp.enemy; cast(c, 'enemy', 'A', 'star', 1200); run(c, 1200, 1500); return c.hp.enemy === h })())
   const c2 = fresh()
@@ -153,22 +157,57 @@ const run = (c: Combat, from: number, to: number) => {
   ok('Shatter breaks Aegis and Blessed', c4.view(1600).shield.enemy === 0 && c4.view(1600).blessed.enemy === 0 && c4.view(1600).chain.enemy === 1)
 }
 
-// 15-16. Thermal can't be parried; Mudslide slows their next spell.
+// 15-16. Reactions: Thermal steams you, Plasma makes your next spell free, Freeze re-Chills, Mudslide walls,
+// Hailstorm drops a hailstone that reacts like an Ice heavy. Full damage from a heavy (no scaling).
 {
   const c = fresh()
   cast(c, 'player', 'F', 'line', 0)
   run(c, 0, 500)
   cast(c, 'player', 'I', 'h', 600)
   const b = c.view(800).bolts.find((x) => x.el === 'I' && x.shape === 'h')
-  ok('Thermal detonator is unparryable', !!b && !b.parryable)
+  ok('Thermal detonator can be parried', !!b && !!b.parryable)
+  run(c, 600, 1500)
+  ok('Thermal: steam hides your next spell', c.view(1500).shroud.player > 0)
+
   const c2 = fresh()
-  cast(c2, 'player', 'W', 'line', 0)
+  cast(c2, 'player', 'L', 'line', 0)
   run(c2, 0, 500)
-  cast(c2, 'player', 'E', 'h', 600)
+  const h0 = c2.hp.enemy
+  cast(c2, 'player', 'F', 'h', 600)
   run(c2, 600, 1500)
-  cast(c2, 'enemy', 'F', 'line', 1600)
-  const b2 = c2.view(1800).bolts.find((x) => x.by === 'enemy' && x.el === 'F')
-  ok('Mudslide: their next spell flies at half speed', !!b2 && b2.fly === 640, `fly ${b2?.fly}`)
+  ok('Plasma at full damage from a heavy', h0 - c2.hp.enemy >= V2.punch.F[1] + V2.plasma, `took ${h0 - c2.hp.enemy}`)
+  const fBefore = c2.pipsOf('player', 'E', 1500)
+  cast(c2, 'player', 'E', 'battlements', 1500)
+  ok('Plasma: the next spell is free (a signature costs no pips)', c2.pipsOf('player', 'E', 1660) >= fBefore, `pips ${c2.pipsOf('player', 'E', 1660).toFixed(2)}`)
+
+  const c3 = fresh()
+  cast(c3, 'player', 'I', 'line', 0)
+  run(c3, 0, 500)
+  cast(c3, 'player', 'W', 'h', 600)
+  run(c3, 600, 1500)
+  ok('Freeze: Chilled again', c3.view(1500).mark.enemy?.el === 'I')
+
+  const c4 = fresh()
+  cast(c4, 'player', 'W', 'line', 0)
+  run(c4, 0, 500)
+  cast(c4, 'player', 'E', 'h', 600)
+  run(c4, 600, 1500)
+  ok('Mudslide: you get a mud wall', c4.view(1500).wall.player > 0)
+  const hp = c4.hp.player
+  cast(c4, 'enemy', 'F', 'h', 1600)
+  run(c4, 1600, 2600)
+  ok('Mud wall blocks their next spell', c4.hp.player === hp && c4.view(2600).wall.player === 0)
+
+  const c5 = fresh()
+  cast(c5, 'player', 'I', 'line', 0)
+  run(c5, 0, 500)
+  cast(c5, 'player', 'L', 'h', 600) // Hailstorm at ~1460
+  run(c5, 600, 1500)
+  cast(c5, 'player', 'F', 'line', 2000) // Burning before the hailstone lands (~3460)
+  run(c5, 2000, 3300)
+  const burning = c5.view(3300).mark.enemy?.el === 'F'
+  run(c5, 3300, 3700)
+  ok('Hailstorm: the hailstone sets off Thermal on Burning', burning && c5.floats.some((f) => f.side === 'enemy' && f.text === 'Thermal!'))
 }
 
 // 17. Heal cleanses a mark.
@@ -181,6 +220,31 @@ const run = (c: Combat, from: number, to: number) => {
   ok('Heal cleanses the mark', c.view(700).mark.enemy === null)
 }
 
+
+// Signature with one pip left fails; static blocks parry.
+{
+  const c = fresh()
+  cast(c, 'player', 'F', 'line', 0)
+  cast(c, 'player', 'F', 'line', 300)
+  c.sign('player', 'F', 600); c.drawing('player', 600)
+  ok('signature with 1 pip fails', c.drew('player', 'flame', 750) === null)
+  const c2 = fresh()
+  cast(c2, 'player', 'L', 'line', 0) // Static on the enemy from ~410 (pulse 0.5 s)
+  cast(c2, 'player', 'E', 'h', 0) // lands at ~860, inside the first pulse (410-910)
+  run(c2, 0, 500)
+  ok('static: no parry while lit', c2.parry('enemy', 520) === null)
+}
+
+// Thunderbolt: sets off the reaction and the mark stays.
+{
+  const c = fresh()
+  cast(c, 'player', 'W', 'line', 0) // Soaked
+  run(c, 0, 600)
+  cast(c, 'player', 'L', 'zigzag7', 700)
+  run(c, 700, 2500)
+  ok('Thunderbolt: Storm on Soaked', c.floats.some((f) => f.side === 'enemy' && f.text === 'Storm!'))
+  ok('Thunderbolt: Soaked stays', c.view(2500).mark.enemy?.el === 'W')
+}
 
 console.log(failed ? `\n${failed} failed` : '\nall passed')
 process.exit(failed ? 1 : 0)

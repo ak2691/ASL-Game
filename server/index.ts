@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { Combat, MAX_HP, type Fid, type Side } from '../apps/web/src/combat.ts'
-import { COUNTDOWNS, QUICK_CHAT, HP_MAX, HP_MIN, ROOM_MAX, TEAM_MAX, type ClientMsg, type OppEvent, type PartyInfo, type Presence, type QueueInfo, type ServerMsg, type SocialMsg, type StateFields } from '../apps/web/src/protocol.ts'
+import { COUNTDOWNS, markEnds, QUICK_CHAT, HP_MAX, HP_MIN, ROOM_MAX, TEAM_MAX, type ClientMsg, type OppEvent, type PartyInfo, type Presence, type QueueInfo, type ServerMsg, type SocialMsg, type StateFields } from '../apps/web/src/protocol.ts'
 import { hideShrouded, idsFor, viewFor } from '../apps/web/src/teamView.ts'
 import { DuoBots, DUO_HP, DUO_TOP } from '../apps/web/src/duo.ts'
 import { readStroke, type Pt, type ShapeModel } from '../apps/web/src/shapes.ts'
@@ -163,6 +163,9 @@ function sendState(room: Room) {
   // work out per player, unless someone needs the whole state (just started, or a new socket).
   const raw: Record<string, unknown> = { ...view, paused, conn, bots: botInfo ?? {} }
   for (const k of COUNTDOWNS) raw[k] = endTimes(view[k], at)
+  raw.mark = markEnds(view.mark, at)
+  const shieldEnds = room.combat.shieldEnds(at) // armor drains every tick: send when it runs out instead
+  raw.shield = shieldEnds
   let changed = false
   for (const [k, v] of Object.entries(raw)) {
     const j = JSON.stringify(v)
@@ -180,6 +183,8 @@ function sendState(room: Room) {
     const names = Object.fromEntries(room.seats.filter((x) => x.fid).map((x) => [map[x.fid!] ?? x.fid!, x.player?.name ?? guestName(x.token)]))
     const fields: StateFields = { ...hideShrouded(viewFor(view, s.fid)), paused, conn: mine, bots, names }
     for (const k of COUNTDOWNS) fields[k] = endTimes(fields[k], at)
+    fields.mark = markEnds(fields.mark, at)
+    fields.shield = Object.fromEntries(Object.entries(shieldEnds).map(([id, end]) => [map[id] ?? id, end]))
     // The message is put together from each field's JSON, which is also what's compared.
     let d = ''
     for (const [k, v] of Object.entries(fields)) {

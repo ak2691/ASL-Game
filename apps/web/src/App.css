@@ -1759,7 +1759,9 @@ html[data-theme] .room-seat-name, .room-seat-name { overflow: hidden; }
 .mark-els { display: inline-flex; gap: 1px; margin-left: 2px; }
 .mark-els em { font-style: normal; font-weight: 900; }
 .v2-rows { list-style: none; padding-left: 0; }
-.v2-rows b { font-weight: 800; text-shadow: -1px -1px 0 #3d3350, 1px -1px 0 #3d3350, -1px 1px 0 #3d3350, 1px 1px 0 #3d3350; }
+.v2-rows { gap: 10px !important; }
+.v2-rows li { border-left: 6px solid; padding-left: 10px; line-height: 1.35; }
+.v2-rows b { font-weight: 800; color: #2a2238; }
 .v2-end { max-width: 34ch; text-align: center; }
 
 /* Tutorial cards: the text scrolls inside the card; the arrows (and Try it) sit below it, outside the scroller,
@@ -1770,6 +1772,7 @@ html[data-theme] .room-seat-name, .room-seat-name { overflow: hidden; }
 .tutorial.v2 .tut-body > * + * { margin-top: 10px; }
 .tutorial.v2 .tut-basics { flex-shrink: 0; }
 .tutorial.v2 .tut-body.more-below::after { bottom: 0; }
+.tut-trybar .row { display: flex; gap: 10px; justify-content: center; }
 .tut-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px 12px; color: #2a2238; font-weight: 800; }
 .tut-foot > button.small { width: 56px; min-width: 56px; height: 44px; padding: 0; font-size: 18px; }
 .tut-foot > .tut-try { margin: 0; flex: 1; max-width: 200px; }
@@ -1781,3 +1784,181 @@ html[data-theme] .room-seat-name, .room-seat-name { overflow: hidden; }
 .tut-boom { font-family: var(--title, inherit); font-weight: normal; font-size: clamp(40px, 9vw, 64px); color: #fff; -webkit-text-stroke: 3px #15132e; paint-order: stroke fill; animation: tut-boom 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
 .tut-boom-does { margin: 0; padding: 6px 12px; border-radius: 10px; background: rgba(21, 19, 46, 0.8); color: #fff; font-size: 16px; animation: tut-boom 0.5s 0.15s both; }
 @keyframes tut-boom { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* Hailstorm's hailstone (effects.tsx HailFall): falls onto the target's spot; its shadow grows until it lands.
+   Desktop: the target's half (left or right); phone portrait: top or bottom; 2v2: the target's card (--hx, --hy). */
+.hail { position: absolute; left: var(--hx, 78%); top: var(--hy, 46%); width: 0; height: 0; pointer-events: none; }
+.hail.to-player { --hx: 22%; }
+.hail.spot { left: var(--hx); top: var(--hy); }
+.hail-shadow { position: absolute; left: 0; top: 0; width: clamp(90px, 20vmin, 180px); height: clamp(26px, 6vmin, 52px); border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(143, 216, 255, 0.75), rgba(21, 19, 46, 0.55) 60%, transparent);
+  transform: translate(-50%, 60%) scale(0.15); opacity: 0.2; animation: hail-shadow var(--fly) linear var(--since) forwards; }
+.hail-stone { position: absolute; left: 0; top: 0; width: clamp(54px, 12vmin, 110px); height: clamp(54px, 12vmin, 110px);
+  filter: drop-shadow(0 0 10px #8fd8ff); transform: translate(-50%, -50%); animation: hail-fall var(--fly) cubic-bezier(0.55, 0, 1, 0.45) var(--since) forwards; }
+@keyframes hail-shadow { to { transform: translate(-50%, 60%) scale(1); opacity: 1; } }
+@keyframes hail-fall { 0% { top: -60vh; opacity: 0; transform: translate(-50%, -50%) rotate(-30deg) scale(0.7); } 10% { opacity: 1; } 100% { top: 0; opacity: 1; transform: translate(-50%, -50%) rotate(20deg) scale(1); } }
+@media (max-width: 800px) and (orientation: portrait) {
+  .hail:not(.spot) { left: 50%; --hy: 78%; }
+  .hail.to-player:not(.spot) { --hy: 22%; }
+}
+/* Phone: the card shares the screen with the camera, so it's compact enough never to scroll. */
+@media (max-width: 600px), (max-height: 820px) {
+  .tutorial.v2 .tut-head { padding-top: 4px; padding-bottom: 2px; }
+  .tutorial.v2 .tut-head .tut-title { font-size: 1.15rem; }
+  .tutorial.v2 .tut-body { padding-top: 2px; padding-bottom: 0; }
+  .tutorial.v2 .tut-body > * + * { margin-top: 6px; }
+  .tutorial.v2 .tut-demo .tut-hand { display: none; }
+  .tutorial.v2 .tut-demo svg, .tutorial.v2 .tut-demo .tut-signs { width: 48px; height: 48px; }
+  .tutorial.v2 .tut-demo .tut-signs img { width: 100%; height: 100%; }
+  .tutorial.v2 .tut-demo figcaption { font-size: 12px; margin: 0; }
+  .tutorial.v2 .tut-demo figure { margin: 0; }
+  .tut-foot { padding: 4px 12px 8px; }
+  .tut-foot > button.small { height: 38px; }
+  html[data-theme] .tutorial.v2 .tut-basics { gap: 3px; line-height: 1.25; }
+  .v2-rows { gap: 5px !important; }
+  .tutorial.v2 .tut-body .tut-tip { margin-top: 3px; font-size: 13px; }
+}
+
+/* Tutorial v2 visuals (Tutorial.tsx): pictures first, few words, readable from arm's length. */
+.tut-hands { flex: none; margin: 0; padding: 6px 14px 0; display: flex; align-items: center; justify-content: center; gap: 4px; color: #2a2238; }
+.tut-hands .tv-ico { width: 30px; height: 30px; }
+.tut-hands b { margin-left: 6px; font-size: 20px; font-weight: 900; }
+.tut-trybar .tut-hands { color: inherit; padding: 0; }
+.tut-body.tv { align-items: center; justify-content: center; text-align: center; color: #2a2238; }
+.tv-ico { width: 84px; height: 84px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; color: #2a2238; }
+.tv-shape { filter: drop-shadow(0 0 1px #3d3350); }
+.tv-shape .tut-ghost { opacity: 0.35; }
+.tv-sign { width: 84px; height: 84px; background: #fff; border-radius: 12px; padding: 5px; box-sizing: border-box; border: 2px solid #3d3350; }
+.tv-mark { width: 44px; height: 44px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 1px #2a2238) drop-shadow(0 0 1px #2a2238); vertical-align: middle; }
+.tv-pushing { animation: tv-push 1.4s ease-in-out infinite; }
+@keyframes tv-push { 0%, 30% { transform: scale(0.7); } 60%, 100% { transform: scale(1.15); } }
+.tv-steps { list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-start; justify-content: center; }
+.tv-steps li { display: flex; align-items: flex-start; }
+.tv-steps figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tv-steps figcaption { font-size: 19px; font-weight: 800; color: #2a2238; white-space: nowrap; }
+.tv-arrow { font-size: 38px; font-weight: 900; line-height: 84px; padding: 0 4px; color: #6a5a40; }
+.tv-lines { display: flex; flex-direction: column; gap: 4px; }
+.tv-lines p { margin: 0; font-size: 23px; font-weight: 800; line-height: 1.25; }
+.tv-lines p + p { font-weight: 700; }
+.tv-hands { display: flex; gap: 28px; justify-content: center; }
+.tv-hands figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.tv-hands figcaption { font-size: 22px; font-weight: 900; }
+.tv-hands .tv-sign, .tv-hands .tv-ico { width: 110px; height: 110px; }
+.tv-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.tv-row .tv-ico { width: 64px; height: 64px; }
+.tv-row .tv-mark { width: 56px; height: 56px; }
+.tv-eq { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 30px; font-weight: 900; }
+.tv-eq .tv-mark { width: 56px; height: 56px; }
+.tv-eq b { font-size: 26px; }
+.tv-beats { display: flex; flex-direction: column; align-items: center; }
+.tv-ring { width: 260px; height: auto; }
+.tv-pair { margin: 0; font-size: 22px; font-weight: 900; }
+.tv-pair b { text-shadow: 0 0 1px #2a2238, 0 0 1px #2a2238; }
+.tv-table { border-collapse: collapse; font-size: 22px; font-weight: 800; }
+.tv-table td { padding: 4px 8px; text-align: left; }
+.tv-table td + td { text-align: right; }
+.tv-nopips { color: #c92a2a; font-weight: 900; }
+.tv-pips { display: inline-flex; gap: 5px; vertical-align: middle; }
+.tv-pips i { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid #2a2238; box-sizing: border-box; }
+.tv-pips i.on { background: #6c63ff; }
+.tv-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; text-align: left; width: 100%; max-width: 340px; }
+.tv-rows li { border-left: 6px solid; padding-left: 10px; display: flex; flex-direction: column; }
+.tv-rows b { font-size: 21px; font-weight: 900; display: flex; align-items: center; gap: 6px; }
+.tv-rows b .tv-mark { width: 26px; height: 26px; }
+.tv-rows span { font-size: 18px; font-weight: 700; }
+.tut-trybar .tv-steps { margin: 4px 0; }
+.tut-trybar .tv-steps figcaption { color: inherit; }
+.tut-trybar .tv-ico, .tut-trybar .tv-sign { width: 46px; height: 46px; color: inherit; }
+.tut-trybar .tv-shape { color: var(--c); }
+.tut-trybar .tv-arrow { line-height: 46px; font-size: 26px; color: inherit; }
+.tut-trybar .row { display: flex; gap: 10px; justify-content: center; }
+@media (max-width: 600px), (max-height: 820px) {
+  .tv-ico, .tv-sign { width: 58px; height: 58px; }
+  .tv-arrow { line-height: 58px; font-size: 28px; padding: 0 2px; }
+  .tv-steps figcaption { font-size: 15px; }
+  .tv-lines p { font-size: 19px; }
+  .tv-hands .tv-sign, .tv-hands .tv-ico { width: 76px; height: 76px; }
+  .tv-row .tv-ico { width: 46px; height: 46px; }
+  .tv-row .tv-mark { width: 44px; height: 44px; }
+  .tv-eq .tv-mark { width: 50px; height: 50px; }
+  .tv-ring { width: 170px; }
+  .tv-table { font-size: 18px; }
+  .tv-pips i { width: 16px; height: 16px; }
+  .tv-table td { padding: 2px 6px; }
+  .tv-rows { gap: 4px; }
+  .tv-rows b { font-size: 17px; }
+  .tv-rows span { font-size: 15px; }
+  .tut-hands .tv-ico { width: 24px; height: 24px; }
+  .tut-hands b { font-size: 18px; }
+  .tut-trybar .tv-ico, .tut-trybar .tv-sign { width: 38px; height: 38px; }
+  .tut-trybar .tv-arrow { line-height: 38px; }
+}
+html[data-theme] .tutorial.v2 .tut-body.tv :is(p, figcaption, td, span, b, li), html[data-theme] .tutorial.v2 .tut-hands { color: #2a2238; text-shadow: none; }
+html[data-theme] .tutorial.v2 .tut-body.tv .tv-nopips { color: #c92a2a; }
+html[data-theme] .tutorial.v2 .tut-body.tv .tv-pair b:first-child { color: #2f9e44; }
+html[data-theme] .tutorial.v2 .tut-body.tv .tv-pair b:last-child { color: #7b3fb0; }
+@media (max-width: 600px) { .tv-ring { width: 140px; } .tv-pair { font-size: 18px; } }
+/* Two-moment cast picture: [sign + draw] › [open, push]; ASL hand images. */
+.tv-cast { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.tv-group { display: flex; gap: 8px; padding: 8px; border: 2.5px dashed #6a5a4088; border-radius: 14px; }
+.tv-group figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tv-group figcaption, .tv-eq figcaption { font-size: 17px; font-weight: 800; white-space: nowrap; }
+.tv-hand { object-fit: contain; }
+.tv-cast .tv-arrow { line-height: 1; }
+.tut-hands { gap: 10px; }
+.tut-hands .tv-hand { width: 44px; height: 44px; padding: 3px; border-width: 2px; }
+.tut-hands > span { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.tut-hands b { margin: 0; font-size: 20px; font-weight: 900; }
+.tut-hands small { font-size: 16px; font-weight: 700; }
+html[data-theme] .tutorial.v2 .tut-hands :is(b, small) { color: #2a2238; }
+.tut-trybar .tut-hands :is(b, small) { color: inherit; }
+.tut-trybar .tv-group { border-color: currentColor; padding: 4px; }
+.tut-trybar .tv-group figcaption { font-size: 14px; color: inherit; }
+@media (max-width: 600px), (max-height: 820px) {
+  .tv-group { padding: 5px; gap: 6px; }
+  .tv-group figcaption { font-size: 14px; }
+  .tut-hands .tv-hand { width: 36px; height: 36px; }
+  .tut-hands b { font-size: 17px; }
+  .tut-hands small { font-size: 14px; }
+}
+html[data-theme] .tutorial.v2 .tut-hands small, .tut-trybar .tut-hands small { font-size: 18px; font-weight: 800; }
+.tv-cast .tv-arrow { font-size: 44px; }
+@keyframes tv-push { 0%, 30% { transform: scale(0.85); } 60%, 100% { transform: scale(1.1); } }
+@media (max-width: 600px) { .tv-ring { width: 128px; } html[data-theme] .tutorial.v2 .tut-hands small { font-size: 15px; } }
+/* "Nice!" pops, then fades. */
+.tutorial-boom-fade, .tut-boom-wrap { animation: tut-boom-out 0.4s 2.4s forwards; }
+@keyframes tut-boom-out { to { opacity: 0; } }
+.tv-which { font-size: 13px !important; font-weight: 900 !important; text-transform: none; opacity: 0.75; }
+.tv-pulse { display: flex; gap: 0; border: 2.5px solid #2a2238; border-radius: 10px; overflow: hidden; }
+.tv-pulse span { display: flex; }
+.tv-pulse i { font-style: normal; font-size: 15px; font-weight: 800; padding: 10px 0; width: 84px; text-align: center; color: #2a2238; }
+.tv-pulse i.on { width: 42px; background: #ffe14d; animation: tv-spark 1.5s steps(1) infinite; }
+@keyframes tv-spark { 0% { background: #ffe14d; } 33% { background: #fff6c2; } }
+@media (max-width: 600px) { .tv-group .tv-sign, .tv-group .tv-ico { width: 50px; height: 50px; } .tv-group figure { gap: 1px; } .tv-hands .tv-sign { width: 64px; height: 64px; } .tv-hands figure { gap: 2px; } .tv-ring { width: 120px; } .tv-which { font-size: 12px !important; } }
+.tv-rows b .tv-ico { width: 34px; height: 34px; flex: none; }
+/* Phone: the Try it bar sits over the top of your camera, never over the dummy's drawing. */
+@media (max-width: 600px) {
+  .tut-trybar { position: fixed; top: 8px; bottom: auto; padding: 6px 10px 8px; gap: 3px; }
+  .tut-trybar b { font-size: 18px; }
+  .tut-boom-wrap { top: 30%; }
+}
+@media (max-width: 600px), (max-height: 820px) { .tv-rows b .tv-ico { width: 24px; height: 24px; } .tv-rows:has(.tv-ico) { gap: 2px; } .tv-rows:has(.tv-ico) span { font-size: 14px; } }
+/* Mini Spellbook (Nov 30): a small draggable study panel over a fight. Signs and drawings only.
+   Its own layer: no backdrop-filter, the list scrolls on its own compositor layer. */
+.minibook { position: fixed; left: 0; top: 0; z-index: 60; width: 226px; max-height: min(70vh, 460px); display: flex; flex-direction: column;
+  background: #1e1b36; border: 2px solid #1d1b2e; border-radius: 12px; box-shadow: 0 4px 0 #1d1b2e; color: #fffaf0;
+  will-change: transform; contain: layout paint; touch-action: none; }
+.minibook.folded { max-height: none; }
+.mb-bar { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; cursor: grab; touch-action: none; user-select: none; }
+.mb-bar:active { cursor: grabbing; }
+.mb-title { flex: 1; font-family: var(--title, inherit); font-weight: normal; font-size: 17px; }
+.mb-btn { width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 8px; background: #141226; border: 2px solid #1d1b2e; color: #fffaf0; }
+.mb-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.mb-body { overflow: auto; min-height: 0; padding: 2px 8px 8px; display: flex; flex-direction: column; gap: 6px; touch-action: pan-y;
+  will-change: scroll-position; overscroll-behavior: contain; contain: paint; }
+.mb-row { display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-left: 4px solid; border-radius: 8px; background: #141226; }
+.mb-sign { width: 40px; height: 40px; flex: none; background: #fffaf0; border-radius: 6px; }
+.mb-shape { width: 44px; height: 44px; flex: none; }
+.mb-counter { border-color: #e8e6f5; }
+.mb-label { width: 40px; font-family: var(--title, inherit); font-size: 13px; text-align: center; }
+@media (min-width: 900px) { .minibook { width: 264px; } .mb-sign { width: 46px; height: 46px; } .mb-shape { width: 52px; height: 52px; } }

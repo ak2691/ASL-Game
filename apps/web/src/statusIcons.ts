@@ -9,6 +9,7 @@ export const HAND_ICONS = {
   fizzled: BLOCKED,
   staggered: BLOCKED,
   frozen: BLOCKED,
+  nopips: BLOCKED,
   silenced: BLOCKED,
   recover: 'M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z M9 12l2 2 4-4',
 } as const
@@ -17,6 +18,7 @@ export const HAND_WORDS: Record<keyof typeof HAND_ICONS, string> = {
   fizzled: 'FIZZLED',
   staggered: 'STAGGERED',
   frozen: 'FROZEN',
+  nopips: 'NO PIPS',
   silenced: 'SILENCED',
   recover: '',
 }
@@ -34,14 +36,15 @@ export const ROW_ICONS = {
   blessed: 'M12 7a5 2 0 1 0 0.01 0 M12 10l6 3v3c0 3-2.5 5-6 6-3.5-1-6-3-6-6v-3z',
   shroud: 'M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M4 4l16 16',
   doom: 'M12 3a7 7 0 0 0-7 7c0 2.5 1.2 4 2.5 5v3.5h9V15c1.3-1 2.5-2.5 2.5-5a7 7 0 0 0-7-7z M8.7 10.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0 M12.7 10.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0 M10.5 18.5v2 M13.5 18.5v2',
-  slow: 'M3 17c3-1 4-5 7-5s4 4 7 4 3-1 4-2 M3 21h18',
+  wall: 'M3 20h18 M4 20v-6h16v6 M6 14v-4h12v4 M9 10V7h6v3',
+  overcharge: 'M13 2L6 13h5l-2 9 8-12h-5z M19 4v4 M17 6h4',
 } as const
 export type RowIcon = keyof typeof ROW_ICONS | HandState
 
 export const iconPath = (k: RowIcon): string => (k in HAND_ICONS ? HAND_ICONS[k as HandState] : ROW_ICONS[k as keyof typeof ROW_ICONS])
 
 /** The one "can't act" symbol, for the legends (every cause shares it). */
-export const CANT_ACT_NAME = "Can't act: the word under it says why (fizzled, staggered, frozen, silenced)"
+export const CANT_ACT_NAME = "Can't act: the word under it says why (fizzled, staggered, frozen, no pips, silenced)"
 export const LEGEND_HAND: RowIcon[] = ['fizzled']
 
 /** What each one means, for the Spellbook legend and the tutorial. */
@@ -49,10 +52,11 @@ export const ICON_NAMES: Record<RowIcon, string> = {
   fizzled: 'Fizzled: your spell fell apart',
   staggered: 'Staggered: a missed parry',
   frozen: 'Frozen: a Freeze reaction',
+  nopips: 'No pips: not enough for that spell',
   silenced: 'Silenced: no casting',
   recover: 'Recovering from a missed parry',
   chill: 'Chilled: your pips refill at half speed',
-  static: 'Static: throwing while it’s lit fizzles',
+  static: 'Static: while it’s lit, throws fizzle and you can’t parry',
   burn: 'Burning',
   soak: 'Soaked: your next mark washes away',
   root: 'Rooted: your spells are easier to parry',
@@ -61,5 +65,6 @@ export const ICON_NAMES: Record<RowIcon, string> = {
   blessed: 'Blessed: the next reaction or Execute on you fizzles',
   shroud: 'Shroud: your spell is hidden',
   doom: 'Doom: land a spell before it ends; no healing',
-  slow: 'Mudslide: your next spell flies slowly',
+  wall: 'Mud wall: their next spell at you is blocked',
+  overcharge: 'Overcharged: your next spell costs no pips',
 }

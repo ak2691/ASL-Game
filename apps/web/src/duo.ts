@@ -139,7 +139,7 @@ class Lens {
   isLocked = (s: Fid, now: number) => this.c.isLocked(this.real(s), now)
   isSilenced = (s: Fid, now: number) => this.c.isSilenced(this.real(s), now)
   parry = (s: Fid, now: number) => this.c.parry(this.real(s), now)
-  powerOf = (s: Fid, el: string, now: number) => this.c.powerOf(this.real(s), el, now)
+  pipsOf = (s: Fid, el: string, now: number) => this.c.pipsOf(this.real(s), el, now)
   push = (s: Fid, now: number) => {
     if (s === 'enemy') this.c.aim(this.me, this.target) // attacks go to its target; heals still go to the most hurt friend
     return this.c.push(this.real(s), now)

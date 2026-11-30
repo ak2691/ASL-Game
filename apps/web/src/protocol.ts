@@ -124,4 +124,9 @@ export interface StateFields extends CombatView {
 
 /** Fields that count down (ms left). On the wire they're end times on the server's clock (0 = none), so they
  *  stay the same between events and aren't resent; the browser counts them down itself. */
-export const COUNTDOWNS = ['silenced', 'fizzled', 'staggered', 'locked', 'recover', 'doom', 'shroud', 'blessed', 'noParry', 'slowed'] as const satisfies readonly (keyof CombatView)[]
+/** Aegis armor (`shield`) is sent the same way: as the time it runs out, from `Combat.shieldEnds`.
+ *  The mark's time left changes every tick, so on the wire its `ms` is an end time too (same rule as COUNTDOWNS):
+ *  the field only changes when the mark does. */
+export const markEnds = (m: CombatView['mark'], at: number): CombatView['mark'] =>
+  Object.fromEntries(Object.entries(m).map(([id, x]) => [id, x && { ...x, ms: at + x.ms }]))
+export const COUNTDOWNS = ['silenced', 'fizzled', 'staggered', 'locked', 'noPips', 'recover', 'doom', 'shroud', 'blessed', 'overcharged', 'wall'] as const satisfies readonly (keyof CombatView)[]

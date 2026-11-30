@@ -31,7 +31,7 @@ class Player {
 
   /** Sign, draw and (unless held) throw. */
   cast(c: Combat, now: number, el: string, shape: string, hold = false) {
-    if (c.pipsOf(this.id, el, now) < (SIGNATURE[el] === shape ? V2.sigPips : 1) && el !== 'U') this.empty++
+    if (c.pipsOf(this.id, el, now) < (SIGNATURE[el] === shape ? V2.sigPips : 1)) this.empty++
     const signAt = now
     const drawAt = signAt + g(450, 120)
     const doneAt = drawAt + drawMs(shape, this.sk.draw)
@@ -89,8 +89,10 @@ class Player {
       if (now < b.t + this.sk.notice) continue
       this.handled.add(b.id)
       const rate = { aggressor: [0.05, 0.6, 0.75], punisher: [0.15, 0.9, 0.95], controller: [0.05, 0.7, 0.85] }[this.style][b.tier === 'light' ? 0 : b.tier === 'heavy' ? 1 : 2]
-      if (Math.random() > rate) continue
-      const at = b.t + b.fly - (b.parryMs ?? V2.parryWindow) / 2 + g(0, this.sk.parryNoise, -400)
+      // Attention is split (Nov 30): mid-cast (signing or drawing), people notice and try far less, and time it worse.
+      const drawing = this.q.length > 0
+      if (Math.random() > rate * (drawing ? 0.7 : 1)) continue
+      const at = b.t + b.fly - (b.parryMs ?? V2.parryWindow) / 2 + g(0, this.sk.parryNoise * (drawing ? 1.5 : 1), -400)
       if (at <= now) continue
       this.q.push({ t: at, fn: () => c.parry(this.id, at) })
       this.busy = Math.max(this.busy, at + 50)
@@ -191,7 +193,7 @@ const rows: [Style, Style, string, string][] = [
   ['punisher', 'aggressor', 'better', 'worse'],
 ]
 console.log(`Rules v2 style sim, ${N} games per row (sides swapped half the time)\n`)
-console.log('Matchup                                win A   median   reactions   parries ok/miss   counters   empty casts')
+console.log('Matchup                                win A   median   reactions   parries ok/miss   counters   no-pip fails')
 for (const [a, b, sa, sb] of rows) {
   let winA = 0, draws = 0
   const secs: number[] = []

@@ -28,6 +28,8 @@ export function BoltLayer({ bolts, team = false }: { bolts: Bolt[]; team?: boole
       {bolts.filter((b) => !b.parried).map((b) => (
         b.shape === 'battlements' && b.kind === 'hit' ? (
           <QuakeRun key={b.id} b={b} team={team} />
+        ) : b.shape === 'hail' ? (
+          <HailFall key={b.id} b={b} team={team} />
         ) : (
           <FlyingBolt key={b.id} b={b} team={team} />
         )
@@ -82,6 +84,35 @@ function QuakeRun({ b, team }: { b: Bolt; team: boolean }) {
       {[21, 43, 65, 87].map((row, n) => (
         <Crack key={n} n={n} fly={b.fly} row={row} />
       ))}
+    </div>
+  )
+}
+
+/** Hailstorm's hailstone: it falls onto the target from above, its shadow growing under them, and lands on
+ *  a fixed clock (V2.hailDelayMs), so you can see exactly when to parry it, or when to land your own spell with it. */
+function HailFall({ b, team }: { b: Bolt; team: boolean }) {
+  const since = useSinceThrow(b)
+  const ref = useRef<HTMLDivElement>(null)
+  const [spot, setSpot] = useState<Vars | null>(null)
+  // 2v2: on the target's card. 1v1: CSS places it on the target's half (to-player / to-enemy).
+  useLayoutEffect(() => {
+    if (!team) return
+    const layer = ref.current?.parentElement
+    const to = layer?.parentElement?.querySelector(`[data-fid="${b.to}"]`)
+    if (!layer || !to) return
+    const L = layer.getBoundingClientRect()
+    const r = to.getBoundingClientRect()
+    setSpot({ '--hx': `${r.left + r.width / 2 - L.left}px`, '--hy': `${r.top + r.height / 2 - L.top}px` })
+  }, [team, b.to])
+  if (b.landed || b.kind === 'missed') return null
+  return (
+    <div ref={ref} className={`hail ${b.to === 'player' ? 'to-player' : 'to-enemy'} ${spot ? 'spot' : ''}`} style={{ color: b.color, '--fly': `${b.fly}ms`, '--since': `-${since}ms`, ...spot } as Vars}>
+      <i className="hail-shadow" />
+      <svg className="hail-stone" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M20 3 L31 9 L36 21 L29 34 L15 37 L5 27 L6 12 Z" fill="#dff4ff" stroke="#5fb8ee" strokeWidth="2.5" strokeLinejoin="round" />
+        <path d="M20 3 L18 19 L5 27 M18 19 L29 34 M18 19 L36 21" fill="none" stroke="#8fd8ff" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M11 13 L16 10" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
+      </svg>
     </div>
   )
 }
@@ -786,13 +817,13 @@ export function StatusRow({ view, side, hand = false, max = 5 }: { view: CombatV
   const items = ([
     can && { k: can.k, ms: can.ms },
     mark && { k: MARK_ICON[mark.el], ms: mark.ms, els: reacts, dim: mark.el === 'L' ? st !== 'on' : mark.el === 'W' && mark.spent, el: mark.el },
-    (view.noParry?.[side] ?? 0) > 0 && { k: 'chill', ms: view.noParry[side], n: '!' },
-    (view.slowed?.[side] ?? 0) > 0 && { k: 'slow', ms: view.slowed[side] },
     view.doom[side] > 0 && { k: 'doom', ms: view.doom[side], n: Math.ceil(view.doom[side] / 1000) },
     st && !(mark?.el === 'L') && { k: 'static', dim: st === 'gap' },
     view.burning[side] && mark?.el !== 'F' && { k: 'burn' },
     view.regen[side] && { k: 'regen', good: true },
     view.shroud[side] > 0 && { k: 'shroud', ms: view.shroud[side], good: true },
+    (view.wall?.[side] ?? 0) > 0 && { k: 'wall', ms: view.wall[side], good: true },
+    (view.overcharged?.[side] ?? 0) > 0 && { k: 'overcharge', ms: view.overcharged[side], good: true },
     (view.blessed?.[side] ?? 0) > 0 && { k: 'blessed', ms: view.blessed[side], good: true },
   ] as (It | false | null | undefined)[]).filter((x): x is It => !!x)
   // Each timer's length = its value when it first showed (or grew).
@@ -837,6 +868,7 @@ export function StatusRow({ view, side, hand = false, max = 5 }: { view: CombatV
 export function canActState(view: CombatView, side: Fid): { k: HandState; ms: number } | null {
   const locked = view.locked?.[side] ?? 0
   if (locked > 0) return { k: 'frozen', ms: locked }
+  if ((view.noPips?.[side] ?? 0) > 0) return { k: 'nopips', ms: view.noPips[side] }
   if (view.silenced[side] > 0) return { k: 'silenced', ms: view.silenced[side] }
   if ((view.staggered?.[side] ?? 0) > 0) return { k: 'staggered', ms: view.staggered[side] }
   if (view.fizzled[side] > 0) return { k: 'fizzled', ms: view.fizzled[side] }
@@ -852,7 +884,7 @@ export function IconLegend({ keys }: { keys: RowIcon[] }) {
     <ul className="icon-legend">
       {keys.map((k) => (
         <li key={k}>
-          <span className={`st-icon ${k === 'regen' || k === 'aegis' || k === 'blessed' || k === 'shroud' || k === 'recover' ? 'good' : 'bad'}`}>
+          <span className={`st-icon ${k === 'regen' || k === 'aegis' || k === 'blessed' || k === 'shroud' || k === 'wall' || k === 'overcharge' || k === 'recover' ? 'good' : 'bad'}`}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d={iconPath(k)} />
             </svg>

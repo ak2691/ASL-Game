@@ -20,7 +20,7 @@ A core game feature, not a spell. Mirror is dropped.
 - Drawing pauses for ~500 ms after a parry, so the hand coming back doesn't start a line.
 - **Hit:** the spell reflects at 100%, then 50% of its power; a third parry just ends it. A parried spell marks whoever it lands on.
 - **Miss:** a 1 s stagger: no throws and no parries.
-- **Pips:** every push uses a parry pip (3, one back every 4 s). From empty, most of the spell gets through.
+- **Pips:** every push uses a parry pip (3, one back every 3 s). From empty, most of the spell gets through.
 
 ## Practice
 - Training dummy "Attack me": it throws random light, heavy and signature spells every ~2.6 s, and neither side can be hurt. You can parry or counter them.
