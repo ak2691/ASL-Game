@@ -10,16 +10,18 @@ import { Avatar } from './Avatar'
 
 export type PlayTab = 'casual' | 'ranked' | 'custom'
 const TAB_KEY = 'play-tab'
+/** Ranked is off for now (Nov 30): the rules are still changing. The server refuses Ranked queues too. */
+export const RANKED_ON = false
 const TABS: { id: PlayTab; name: string }[] = [
   { id: 'casual', name: 'Casual' },
-  { id: 'ranked', name: 'Ranked' },
+  ...(RANKED_ON ? [{ id: 'ranked' as PlayTab, name: 'Ranked' }] : []),
   { id: 'custom', name: 'Custom' },
 ]
 
 function savedTab(): PlayTab {
   try {
     const t = localStorage.getItem(TAB_KEY)
-    return t === 'ranked' || t === 'custom' ? t : 'casual'
+    return (t === 'ranked' && RANKED_ON) || t === 'custom' ? t : 'casual'
   } catch {
     return 'casual'
   }

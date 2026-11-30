@@ -815,6 +815,14 @@ export class PracticeArena implements Arena {
       this.after = null
       return this.cast(el, 'line', sp)
     }
+    // Soaked and Blessed (Nov 30): cash in a soak with Lightning, a blessing with a heavy; smart ones set up a soak.
+    const sense = lerp(0.3, 1, s.smart ?? 0)
+    const fresh = (e: string) => this.combat.powerOf('enemy', e, now) >= STATIC_CUTOFF
+    if ((v.soaked?.player ?? 0) > 0 && this.els.includes('L') && fresh('L') && Math.random() < sense)
+      return this.cast('L', (s.smart ?? 0) >= 0.5 && Math.random() < 0.4 ? 'zigzag7' : 'h', sp)
+    if ((v.blessed?.enemy ?? 0) > 0 && Math.random() < sense) return this.cast(this.freshestEl(), 'h', sp)
+    if (!((v.soaked?.player ?? 0) > 0) && this.els.includes('W') && this.els.includes('L') && fresh('L') && Math.random() < 0.35 * (s.smart ?? 0))
+      return this.cast('W', 'line', sp)
     const pay = this.payoffSpell(now, sp)
     if (pay) return pay
     if (s.feint && Math.random() < s.feint) {

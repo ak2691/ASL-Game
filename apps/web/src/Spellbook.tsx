@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   HEAL, REGEN, AEGIS_DRAIN, AEGIS_HP, GLACIER_DMG, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SHOTS, STORM, SUNFIRE, THERMAL,
   TWILIGHT_MS, DOOM_DMG, DOOM_MS, DOOM_LIFT, SHROUD_MS, EXECUTE, BURN, CHILL, CHILL_MS, CHILL_HEAVY_MS, COUNTER_SILENCE_MS, FIZZLE_LOCK_MS, PRISON_CHILL,
-  PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, STATIC_CUTOFF, COUNTER_CUTOFF, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, POWER_FLOOR, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, INTERRUPT_LOCK_MS, WHIFF_MS,
+  PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, STATIC_CUTOFF, COUNTER_CUTOFF, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, POWER_FLOOR, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, SOAK, BLESS,
   SIG_HIT,
 } from './combat'
 import { COMBO, COMBO_CHARGES, COMBO_MIX, COMBO_SHAPE, COMBOS_ON, COUNTER, ELEMENTS, SIGNATURE } from './spells'
@@ -52,7 +52,7 @@ const SignShape = ({ signs, shape, color }: { signs: string[]; shape: string; co
 const ATTACK_DOES: Record<string, (p: 0 | 1) => string> = {
   F: (p) => `Burns them for ${BURN[p]} over 1.5 s.`,
   I: (p) => `Chills them: the next hit they take does +${CHILL[p] * 100}%, for ${s(p ? CHILL_HEAVY_MS : CHILL_MS)}.`,
-  W: () => 'Heals you half the damage it deals.',
+  W: () => `Heals you half the damage it deals. Soaks them: their next Lightning hit does +${SOAK.bonus * 100}%.`,
   E: () => 'No effect, but it hits the hardest.',
   L: (p) => `Static on them: ${STATIC_PULSES[p]} pulse${STATIC_PULSES[p] > 1 ? 's' : ''}, on 0.5 s, off 1 s. Their throws fizzle while it's on.`,
 }
@@ -68,7 +68,7 @@ const SIGS: Record<string, { name: string; dmg: number; does: string }> = {
 const COMBO_DOES: Record<string, { dmg: number; does: string }> = {
   magma: { dmg: MAGMA[0], does: `Burns them for ${MAGMA[1]} over 5 s.` },
   storm: { dmg: STORM.hit, does: `Storm on them: ${STORM.count} pulses of ${STORM.pulse}, on 0.35 s, off 0.6 s. A throw while it's on fizzles and costs them ${STORM.zap}.` },
-  glacier: { dmg: GLACIER_DMG, does: `Arrives after ${s(GLACIER_MS)} and can't be parried. Only a Fire + Ice combo counterspell stops it.` },
+  glacier: { dmg: GLACIER_DMG, does: `Arrives after ${s(GLACIER_MS)} and can't be parried. A Fire counterspell or a Fire + Ice combo counterspell stops it.` },
   twilight: { dmg: 0, does: `For ${s(TWILIGHT_MS)}, you take ${TWILIGHT_GUARD * 100}% less damage and they take +${TWILIGHT_EXPOSE * 100}%.` },
   steam: { dmg: STEAM_HIT, does: `Their next ${STEAM_SHOTS} attacks miss, for up to ${s(STEAM_MS)}.` },
   thermal: { dmg: THERMAL.hit, does: `Burns them for ${THERMAL.burn} and chills them: their next hit taken does +${THERMAL.chill * 100}%, for ${s(THERMAL.chillMs)}. The strongest chill.` },
@@ -78,7 +78,7 @@ const COMBO_DOES: Record<string, { dmg: number; does: string }> = {
 }
 
 const MAGIC: { el: 'A' | 'U'; shape: string; name: string; does: string; chips: string[] }[] = [
-  { el: 'A', shape: 'star', name: 'Heal', does: 'Heals you at once. At 100% Angelic power, it also clears your curses. Under a Grave, it clears the Grave and heals nothing.', chips: [`+${HEAL} HP`] },
+  { el: 'A', shape: 'star', name: 'Heal', does: 'Heals you at once. At 100% Angelic power, it also clears your curses. Under a Grave, it clears the Grave and heals nothing.', chips: [`+${HEAL} HP`, `Next hit +${BLESS.bonus * 100}% for ${s(BLESS.ms)}`] },
   { el: 'A', shape: 'hourglass', name: 'Regen', does: 'Heals you over 2.5 s, more than Heal. A counterspell ends it.', chips: [`+${REGEN.amount * REGEN.ticks} HP`, '2.5 s'] },
   { el: 'A', shape: 'aegis', name: 'Aegis', does: `Armor that soaks direct hits, draining ${AEGIS_DRAIN} a second. Can't recast while it lasts.`, chips: [`${AEGIS_HP} armor`] },
   { el: 'U', shape: 'scythe', name: 'Doom', does: `They take ${DOOM_DMG} unless they throw a spell at ${DOOM_LIFT * 100}%+ power within ${s(DOOM_MS)}.`, chips: [`${DOOM_DMG} dmg`, s(DOOM_MS)] },
@@ -101,25 +101,6 @@ const parryArt = (
     <span className="book-parry-hand"><span className="book-pusher"><Hand kind="open" flip size={92} /></span></span>
   </div>
 )
-/** Interrupt: the signing hand pushed at the camera, no drawing; the drawing hand smaller behind. */
-const InterruptArt = () => {
-  const r = isDrawRight()
-  return (
-    <div className="book-two-hands" style={{ flexDirection: r ? 'row' : 'row-reverse' }}>
-      <div className="book-push-sign" style={{ color: ELEMENTS.W.color }}>
-        <span className="book-pusher">
-          <span style={{ display: 'inline-block', transform: r ? undefined : 'scaleX(-1)' }}>
-            <Sign l="W" size={120} />
-          </span>
-        </span>
-        <span className="book-push-lines" aria-hidden />
-      </div>
-      <span className="book-back-hand">
-        <Hand kind="point" flip={r} size={80} />
-      </span>
-    </div>
-  )
-}
 /** Throw: the signing hand opened to a 5 and pushed at the camera; the drawing hand smaller behind. */
 const ThrowArt = () => {
   const r = isDrawRight()
@@ -217,13 +198,11 @@ const GROUPS: { name: string; rows: StatusInfo[] }[] = [
     rows: [
       { icon: 'silenced', name: 'Stunned', effect: "Can't draw or charge until their next hit. Charge lost.", stats: [`Up to ${s(COUNTER_SILENCE_MS)}`, 'From: their counterspell'] },
       { icon: 'silenced', name: 'Frozen', effect: "Can't draw or charge.", stats: [s(PRISON_SILENCE_MS), 'From: Frozen Prison'] },
-      { icon: 'interrupted', name: 'Interrupted', effect: "Can't sign, draw or throw.", stats: [s(INTERRUPT_LOCK_MS), 'From: their interrupt'] },
     ],
   },
   {
     name: 'Your mistakes',
     rows: [
-      { icon: 'whiffed', name: 'Whiffed', effect: "Can't sign, draw or throw.", stats: [s(WHIFF_MS), 'From: your interrupt missing'] },
       { icon: 'fizzled', name: 'Fizzled', effect: "Can't throw. Charge lost.", stats: [s(FIZZLE_LOCK_MS), 'From: a bad drawing or a late throw'] },
       { icon: 'staggered', name: 'Staggered', effect: "Can't throw or parry.", stats: [s(PARRY_MISS_MS), 'From: a missed parry'] },
     ],
@@ -232,6 +211,7 @@ const GROUPS: { name: string; rows: StatusInfo[] }[] = [
     name: 'Curses',
     rows: [
       { icon: 'doom', name: 'Doomed', effect: `Take ${DOOM_DMG} when it runs out.`, stats: [s(DOOM_MS), `Lift it: throw a spell at ${DOOM_LIFT * 100}%+ power`, 'From: Doom'] },
+      { icon: 'soaked', name: 'Soaked', effect: `The next Lightning hit does +${SOAK.bonus * 100}%.`, stats: [s(SOAK.ms), 'From: Water'] },
       { icon: 'exposed', name: 'Exposed', effect: `Take +${TWILIGHT_EXPOSE * 100}% damage.`, stats: [s(TWILIGHT_MS), 'From: Twilight'] },
       { icon: 'fog', name: 'Fogged', effect: 'Your attacks miss.', stats: [`${s(STEAM_MS)} or ${STEAM_SHOTS} attacks`, 'From: Steam'] },
       { icon: 'noHeal', name: 'Grave', effect: 'No healing or armor.', stats: [s(GRAVE.ms), 'From: Grave'] },
@@ -242,6 +222,7 @@ const GROUPS: { name: string; rows: StatusInfo[] }[] = [
     rows: [
       { icon: 'regen', name: 'Regenerating', effect: `Heals ${REGEN.amount} every 0.5 s.`, stats: [`${(REGEN.ticks * 0.5).toString()} s`, 'Ended by a counterspell', 'From: Hourglass'], good: true },
       { icon: 'aegis', name: 'Aegis', effect: `${AEGIS_HP} armor that soaks direct hits.`, stats: [`Drains ${AEGIS_DRAIN} a second`, 'From: Aegis'], good: true },
+      { icon: 'blessed', name: 'Blessed', effect: `Your next hit does +${BLESS.bonus * 100}%.`, stats: [s(BLESS.ms), 'From: Heal'], good: true },
       { icon: 'guard', name: 'Guarded', effect: `Take ${TWILIGHT_GUARD * 100}% less damage.`, stats: [s(TWILIGHT_MS), 'From: Twilight'], good: true },
       { icon: 'shroud', name: 'Shrouded', effect: "They can't see your charge or drawing.", stats: [s(SHROUD_MS), 'From: Shroud'], good: true },
     ],
@@ -316,7 +297,7 @@ const PAGES: Page[] = [
   { ch: 'basics', title: 'Charge', art: <div className="book-signs wrap">{[...ATTACK_ELS, 'A', 'U'].map((l) => <span key={l} className="book-sign-cap" style={{ color: ELEMENTS[l].color }}><Sign l={l} size={68} /><small>{ELEMENTS[l].name}</small></span>)}</div>, how: 'Sign a letter with one hand and hold it.', does: 'Your hand charges with that element. Open all five fingers and hold to drop it.' },
   { ch: 'basics', title: 'Draw', art: <DrawDemo />, how: "Keep holding the letter. Trace a shape with your other hand's index finger.", does: 'Open your signing hand to finish. The yellow dot is one place to start: any start or direction works.' },
   { ch: 'basics', title: 'Throw', art: <ThrowArt />, how: 'Open your signing hand to a 5, then push it at the camera.', does: `Push within ${s(READY_LIFE_MS)} of drawing, or the spell fizzles.` },
-  { ch: 'basics', title: 'Who beats who', art: cycle, how: 'Each element beats the next one, round the circle. Angelic and Unholy beat each other.', does: 'Counter or interrupt with the element that beats theirs.' },
+  { ch: 'basics', title: 'Who beats who', art: cycle, how: 'Each element beats the next one, round the circle. Angelic and Unholy beat each other.', does: 'Counter with the element that beats theirs.' },
   ...ATTACK_ELS.flatMap((el): Page[] => [
     { ch: 'elements', title: `${ELEMENTS[el].name} light`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="line" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw one line.`, does: ATTACK_DOES[el](0), chips: [`${PUNCH[el][0]} dmg`, 'Fast'] },
     { ch: 'elements', title: `${ELEMENTS[el].name} heavy`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="h" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw an H.`, does: ATTACK_DOES[el](1), chips: [`${PUNCH[el][1]} dmg`, 'Slower'] },
@@ -335,9 +316,8 @@ const PAGES: Page[] = [
       }))
     : []),
   { ch: 'defense', title: 'Counterspell', art: <SignShape signs={['W']} shape={COUNTER} color={ELEMENTS.W.color} />, how: 'They charge Fire? Water beats Fire: sign W, draw a circle with a diagonal line through it, push.', does: `If they still hold the element yours beats, they're stunned until your next hit, up to ${s(COUNTER_SILENCE_MS)}. Any element's counterspell stops a heal.`, chips: [`Stun up to ${s(COUNTER_SILENCE_MS)}`, `Needs ${COUNTER_CUTOFF * 100}%+ power`] },
-  { ch: 'defense', title: 'Interrupt', art: <InterruptArt />, how: 'They charge Fire? Sign W and push it at the camera. No drawing.', does: `Their spell fizzles and they can't act for ${s(INTERRUPT_LOCK_MS)}. If it misses, you can't act for ${s(WHIFF_MS)}. Doesn't stop heals.`, chips: [`Lock ${s(INTERRUPT_LOCK_MS)}`, `Miss ${s(WHIFF_MS)}`, `Needs ${COUNTER_CUTOFF * 100}%+ power`] },
   { ch: 'defense', title: 'Parry', art: parryArt, how: `Push both hands at the camera in the last ${PARRY_WINDOWS.light} ms before a spell hits you.`, does: `Parry timer in the Training dummy shows that moment. Each parry, hit or miss, lowers your parry's power ${POWER_STEP * 100}%: at 70%, 70% goes back and 30% hits you.`, chips: [`Miss: stagger ${s(PARRY_MISS_MS)}`] },
-  { ch: 'status', title: 'Power', art: powerArt, how: "Each cast, counters included, lowers that element's power.", does: `At 70%, a 24 damage heavy does 17. Burns, chills and heals shrink too.`, chips: [`-${POWER_STEP * 100}% a throw`, `-${POWER_STEP * 50}% light, Angelic or interrupt`, `Lowest ${POWER_FLOOR * 100}%`, `+${POWER_STEP * 100}% every ${s(POWER_DECAY_MS)}`] },
+  { ch: 'status', title: 'Power', art: powerArt, how: "Each cast, counters included, lowers that element's power.", does: `At 70%, a 24 damage heavy does 17. Burns, chills and heals shrink too.`, chips: [`-${POWER_STEP * 100}% a throw`, `-${POWER_STEP * 50}% light or Angelic`, `Lowest ${POWER_FLOOR * 100}%`, `+${POWER_STEP * 100}% every ${s(POWER_DECAY_MS)}`] },
   { ch: 'status', title: 'Statuses', art: null, spread: (ch) => <StatusSpread ch={ch} />, how: 'Icons under each health bar. Red edge hurts you, green helps.', does: 'The bar under an icon is its time left. Low-power spells give weaker, shorter statuses. A full-power Heal clears curses.' },
 ]
 

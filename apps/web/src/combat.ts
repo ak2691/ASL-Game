@@ -9,7 +9,7 @@ const TICK_MS = 500
 // Stuns (counterspell, Frozen Prison) last their full time at most, and end early when the
 // player who stunned you hits you: a stun guarantees one follow-up, not a free combo.
 export const COUNTER_SILENCE_MS = 3000 // a landed counterspell: stunned until their next hit lands, at most this long
-// Interrupts (Nov 25): a landed one makes their spell fizzle and locks them out completely (no signing,
+// Interrupts (Nov 25, removed Nov 30; the lock stays for old views): a landed one makes their spell fizzle and locks them out completely (no signing,
 // drawing or throwing) for INTERRUPT_LOCK_MS. A missed one ("Whiffed") locks out its caster for WHIFF_MS:
 // mashing interrupts loses, a sure read wins. (A missed counterspell has no extra lock: the drawing was the price.)
 export const INTERRUPT_LOCK_MS = 750
@@ -36,8 +36,8 @@ export const EXECUTE = { base: 30, cursed: 60 }
 // Nov 24 buff (~+30%, plans/balance.md): a combo is a ~4 s cast, so it should out-damage a signature per second.
 export const MAGMA: [number, number] = [45, 45] // hit, then burn over 5 s
 export const STORM = { hit: 25, pulse: 10, zap: 15, count: 5 } // 0.35 s on / 0.6 s off; a throw in a pulse fizzles and takes `zap`
-export const GLACIER_MS = 8000 // Advancing Glacier: creeps this long, then crushes...
-export const GLACIER_DMG = 100 // ...for this. Only a Fire + Ice combo counterspell stops it.
+export const GLACIER_MS = 6000 // Advancing Glacier: creeps this long, then crushes...
+export const GLACIER_DMG = 100 // ...for this. A Fire counterspell (plain, Nov 30) or a Fire + Ice combo counterspell stops it.
 export const TWILIGHT_MS = 8000 // you take 50% less, they take 100% more (stacks with chill)
 export const TWILIGHT_GUARD = 0.5 // you take this much less
 export const TWILIGHT_EXPOSE = 1 // they take this much more (Nov 23 buff: was 0.5)
@@ -52,6 +52,11 @@ export const THERMAL = { hit: 38, burn: 22, chill: 0.75, chillMs: 6000 } // a hi
 export const PLASMA = { hit: 46, burn: 20, cap: 0.5 }
 export const SUNFIRE: [number, number] = [20, 55] // hit, then a 6 s burn that heals you what it deals
 export const GRAVE = { hit: 34, ms: 10000 } // no healing or armor from anything (Water's mend, regen, Aegis, Sunfire included); a Heal clears it but heals nothing
+// Nov 30 (plans/sequences.md gaps): Water and Angelic get payoffs.
+// Soaked: a Water hit leaves it; the next Lightning hit within SOAK.ms conducts for +bonus and uses it up.
+export const SOAK = { ms: 4000, bonus: 0.5 }
+// Blessed: a Heal leaves it on whoever it heals; their next direct hit within BLESS.ms does +bonus.
+export const BLESS = { ms: 4000, bonus: 0.3 }
 export const TIDAL_HEAL = 28 // Tidal Wave heals its caster this much
 export const HEAL = 42 // Angelic star: right away, and cleanses (Nov 25: was 34)
 export const REGEN = { amount: 12, ticks: 5 } // Angelic hourglass: every 0.5 s (Nov 25: was 9; the big slow heal, star is the cleanse)
@@ -227,6 +232,8 @@ export interface CombatView {
   shroud: Record<Fid, number> // ms of Shroud left (the other side can't see your charge or drawing)
   guard: Record<Fid, number> // ms of Twilight's guard left (takes less damage)
   exposed: Record<Fid, number> // ms of Twilight's curse left (takes more damage)
+  soaked: Record<Fid, number> // ms of Soaked left (next Lightning hit does more)
+  blessed: Record<Fid, number> // ms of Blessed left (their next direct hit does more)
   fog: Record<Fid, number> // ms of Steam left (0 once its misses are used up)
   fogShots: Record<Fid, number> // attacks Steam will still make miss
   noHeal: Record<Fid, number> // ms of Grave left (can't heal)
@@ -292,6 +299,9 @@ export class Combat {
   private shroudUntil: Record<Fid, number> = {}
   private guardUntil: Record<Fid, number> = {}
   private exposedUntil: Record<Fid, number> = {}
+  private soakedUntil: Record<Fid, number> = {}
+  private blessedUntil: Record<Fid, number> = {}
+  private landEl: string | null = null // the element of the spell landing right now (Soaked checks for Lightning)
   private fogUntil: Record<Fid, number> = {}
   private fogShots: Record<Fid, number> = {}
   private noHealUntil: Record<Fid, number> = {}
@@ -343,6 +353,8 @@ export class Combat {
       this.shroudUntil[f.id] = 0
       this.guardUntil[f.id] = 0
       this.exposedUntil[f.id] = 0
+      this.soakedUntil[f.id] = 0
+      this.blessedUntil[f.id] = 0
       this.fogUntil[f.id] = 0
       this.fogShots[f.id] = 0
       this.noHealUntil[f.id] = 0
@@ -466,6 +478,16 @@ export class Combat {
       amount = Math.round(amount * (1 + c.pct))
       this.chill[target] = null
     }
+    if (amount > 0 && this.landEl === 'L' && this.soakedUntil[target] > now) {
+      amount = Math.round(amount * (1 + SOAK.bonus))
+      this.soakedUntil[target] = 0
+      this.float(target, 'Conducted!', ELEMENTS.L.color, now)
+    }
+    const by = this.landEl ? this.by : null
+    if (amount > 0 && by && this.blessedUntil[by] > now) {
+      amount = Math.round(amount * (1 + BLESS.bonus))
+      this.blessedUntil[by] = 0
+    }
     if (amount > 0 && this.exposedUntil[target] > now) amount = Math.round(amount * (1 + TWILIGHT_EXPOSE))
     if (amount > 0 && this.guardUntil[target] > now) amount = Math.round(amount * (1 - TWILIGHT_GUARD))
     const armor = this.armor(target, now)
@@ -487,6 +509,7 @@ export class Combat {
       this.staticAt(side, now) !== null ||
       this.doomAt[side] > now ||
       this.exposedUntil[side] > now ||
+      this.soakedUntil[side] > now ||
       (this.fogUntil[side] > now && this.fogShots[side] > 0) ||
       this.noHealUntil[side] > now
     )
@@ -675,9 +698,8 @@ export class Combat {
     this.strokeStart[side] = null
   }
 
-  /** A push toward the camera: throws the readied spell, or, charged with a counter element, a quick
-   *  interrupt (no wait: the browser only counts a push that starts after the charge). Returns null
-   *  if there was nothing to throw. */
+  /** A push toward the camera: throws the readied spell. Returns null if there was nothing to throw.
+   *  (The quick interrupt, a push with no drawing, was removed Nov 30.) */
   push(side: Fid, now: number): CastResult | null {
     if (this.winner || this.isOut(side)) return null
     if (this.parryLockUntil[side] > now || this.isLocked(side, now)) return null // recovering from a parry, or locked out
@@ -689,7 +711,7 @@ export class Combat {
     const c = this.charge[side]
     let el: string, shape: string
     if (r) [el, shape] = [r.el, r.shape]
-    else if (c && canQuick(c.el)) [el, shape] = [c.el, QUICK]
+    else if (c && canQuick(c.el)) [el, shape] = [c.el, QUICK] // never: canQuick is off (Nov 30)
     else return null
     return this.cast(side, el, shape, now)
   }
@@ -905,7 +927,7 @@ export class Combat {
       const caught = !weak && (mixed ? !!c?.mix && mixBeats(el, c.mix) : !!c && !c.mix && beats(el, c.el))
       // Fire + Ice also shatters any Advancing Glacier the target has on its way.
       let shattered = false
-      if (!weak && mixed && mixBeats(el, COMBO_MIX.glacier)) {
+      if (!weak && (mixed ? mixBeats(el, COMBO_MIX.glacier) : el === 'F' && shape === COUNTER)) { // Nov 30: a plain Fire counterspell melts it too
         const gs = this.flying.filter((f) => f.caster === target && f.el === 'glacier')
         for (const g of gs) {
           g.bolt.kind = 'missed'
@@ -915,7 +937,7 @@ export class Combat {
           shattered = true
           this.flying = this.flying.filter((f) => !gs.includes(f))
           this.float(target, 'Glacier shattered!', color, now)
-          this.note(target, 'Glacier shattered!', 'Fire + Ice', color, false, now)
+          this.note(target, 'Glacier shattered!', mixed ? 'Fire + Ice' : 'Fire', color, false, now)
         }
       }
       if (caught || healing) {
@@ -970,13 +992,18 @@ export class Combat {
         // the Grave but heals nothing (the heal lands while it's still on).
         const cleanse = this.landCastPower >= 1
         if (graved) this.float(target, cleanse ? 'Grave cleared' : 'No healing', COMBO_CHARGES.grave.color, now)
-        else this.changeHp(target, Math.round(HEAL * this.landScale), color, now)
+        else {
+          this.changeHp(target, Math.round(HEAL * this.landScale), color, now)
+          this.blessedUntil[target] = now + BLESS.ms
+          this.float(target, 'Blessed', color, now)
+        }
         if (cleanse) {
         this.ticking = this.ticking.filter((t) => !(t.side === target && t.amount < 0))
         this.chill[target] = null
         this.static[target] = null
         this.doomAt[target] = 0
         this.exposedUntil[target] = 0
+        this.soakedUntil[target] = 0
         this.fogUntil[target] = 0
         this.fogShots[target] = 0
         this.noHealUntil[target] = 0
@@ -1039,7 +1066,10 @@ export class Combat {
       // An attack (light or heavy): element damage, plus the element's on-hit effect.
       const dealt = this.hit(target, PUNCH[el][p], color, now)
       if (el === 'F') this.burn(target, BURN[p], 3, color, now)
-      if (el === 'W') this.changeHp(caster, Math.floor(dealt / 2), color, now)
+      if (el === 'W') {
+        this.changeHp(caster, Math.floor(dealt / 2), color, now)
+        this.soakedUntil[target] = now + SOAK.ms
+      }
       if (el === 'I') this.chillOn(target, CHILL[p], now, p ? CHILL_HEAVY_MS : CHILL_MS)
       // Static doesn't chain: a hit while it's still running does damage but doesn't restart it.
       if (el === 'L' && this.landCastPower >= STATIC_CUTOFF && !this.staticAt(target, now)) this.static[target] = { start: now, ...PUNCH_STATIC, count: STATIC_PULSES[p] }
@@ -1185,7 +1215,7 @@ export class Combat {
       if (this.mirrorUntil[s]) this.mirrorUntil[s] += ms
       if (this.doomAt[s]) this.doomAt[s] += ms
       if (this.shroudUntil[s]) this.shroudUntil[s] += ms
-      for (const t of [this.guardUntil, this.exposedUntil, this.fogUntil, this.noHealUntil]) if (t[s]) t[s] += ms
+      for (const t of [this.guardUntil, this.exposedUntil, this.soakedUntil, this.blessedUntil, this.fogUntil, this.noHealUntil]) if (t[s]) t[s] += ms
     }
     for (const t of this.ticking) t.next += ms
     for (const f of this.flying) f.landAt += ms
@@ -1233,10 +1263,12 @@ export class Combat {
       this.by = f.caster
       this.pendingMiss = !!f.miss
       this.pendingWeak = !!f.weak
+      this.landEl = f.el
       this.land(f.caster, f.target, f.el, f.shape, f.landAt, f.bolt)
       this.pendingMiss = false
       this.pendingWeak = false
       this.by = null
+      this.landEl = null
       this.landScale = 1
       this.landCastPower = 1
     }
@@ -1292,6 +1324,8 @@ export class Combat {
       shroud: per((s) => Math.max(0, this.shroudUntil[s] - now)),
       guard: per((s) => Math.max(0, this.guardUntil[s] - now)),
       exposed: per((s) => Math.max(0, this.exposedUntil[s] - now)),
+      soaked: per((s) => Math.max(0, this.soakedUntil[s] - now)),
+      blessed: per((s) => Math.max(0, this.blessedUntil[s] - now)),
       fog: per((s) => (this.fogShots[s] > 0 ? Math.max(0, this.fogUntil[s] - now) : 0)),
       fogShots: per((s) => (this.fogUntil[s] > now ? this.fogShots[s] : 0)),
       noHeal: per((s) => Math.max(0, this.noHealUntil[s] - now)),

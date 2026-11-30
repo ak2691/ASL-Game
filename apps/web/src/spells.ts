@@ -20,10 +20,10 @@ export const beats = (a: string, b: string) => BEATS[a] === b
 
 /** The counterspell's shape: a circle with a diagonal line through it (the key stays 'circle'), with any element in the counter cycle. */
 export const COUNTER = 'circle'
-/** The quick interrupt: charge the matching element and push, no drawing. Weaker, faster. */
+/** The quick interrupt (charge the counter element and push, no drawing). Removed Nov 30: stopping a cast always
+ *  costs a drawing now (counterspell) or a timed parry. The id stays so old code paths and replays still type-check. */
 export const QUICK = 'jab'
-/** Angelic and Unholy only have the full counterspell, no quick interrupt (all their spells are signature-level). */
-export const canQuick = (el: string) => el in BEATS && el !== 'A' && el !== 'U'
+export const canQuick = (_el: string) => false
 
 /** Shared attacks (same drawing for every element): light (a line) and heavy (an H). */
 export const PUNCHES = ['line', 'h']

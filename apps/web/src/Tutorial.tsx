@@ -2,10 +2,10 @@ import { Chevron, HomeButton } from './HomeCorner'
 // Tutorial: cast every spell once on the dummy. Each step shows the ASL letter, an animated
 // drawing of the shape, and one short tip. A step passes when that spell is thrown.
 import { useEffect, useRef, useState } from 'react'
-import { COMBOS_ON, COMBO_SHAPE, COUNTER, FORMS, QUICK, SIGNATURE, chargeInfo, signsFor, spellName } from './spells'
+import { COMBOS_ON, COMBO_SHAPE, COUNTER, FORMS, SIGNATURE, chargeInfo, signsFor, spellName } from './spells'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
 import type { Snapshot } from './battle'
-import { COUNTER_CUTOFF, AEGIS_DRAIN, AEGIS_HP, DOOM_DMG, MAGMA, REGEN, SHROUD_MS, SUNFIRE, THERMAL, COUNTER_SILENCE_MS, DOOM_LIFT, DOOM_MS, GLACIER_MS, INTERRUPT_LOCK_MS, PARRY_MISS_MS, PARRY_WINDOWS, POWER_DECAY_MS, POWER_FLOOR, STATIC_CUTOFF, POWER_STEP, WHIFF_MS, GRAVE, PLASMA, STORM, STEAM_SHOTS, STEAM_MS, TWILIGHT_EXPOSE, TWILIGHT_GUARD, TWILIGHT_MS } from './combat'
+import { AEGIS_DRAIN, AEGIS_HP, DOOM_DMG, MAGMA, REGEN, SHROUD_MS, SUNFIRE, THERMAL, COUNTER_SILENCE_MS, DOOM_MS, GLACIER_MS, PARRY_MISS_MS, PARRY_WINDOWS, POWER_DECAY_MS, STATIC_CUTOFF, POWER_STEP, GRAVE, PLASMA, STORM, STEAM_SHOTS, TWILIGHT_EXPOSE, TWILIGHT_GUARD, TWILIGHT_MS, BLESS, SOAK } from './combat'
 import type { Hand } from './recognition'
 import { IconLegend } from './effects'
 import { LEGEND_HAND, type RowIcon } from './statusIcons'
@@ -21,33 +21,33 @@ const pct = (f: number) => `${Math.round(f * 100)}%`
 
 // Numbers come from combat.ts so the tips never go stale.
 const TIPS: Record<string, string> = {
-  'F line': 'Hold F until it charges. Keep holding while you trace a line, then open to a 5 and push at the camera.',
-  'F h': 'Both posts of the H must run the full height. Messy is fine otherwise.',
-  'F flame': 'Signatures hit harder but are stricter to draw. Exactly 4 spikes.',
-  'I line': "Wrong shape or no charge: it fizzles and you can't throw for 0.5 s.",
+  'F line': 'Hold F, trace a line, then open your hand and push.',
+  'F h': 'Both posts run the full height.',
+  'F flame': 'Signatures hit harder but are stricter. Exactly 4 spikes.',
+  'I line': "A wrong shape fizzles: no throws for 0.5 s.",
+  'W line': `Heals you half its damage and Soaks them: their next Lightning hit +${pct(SOAK.bonus)}.`,
   'W spiral': 'Start in the middle and spiral out.',
-  'E battlements': 'At 100% Earth power, knocks off their charge and readied spell.',
-  'L line': "Static on them: on 0.5 s, off 1 s. Their throws fizzle while it's on.",
-  'A star': 'Heals you at once. At 100% Angelic power, it also clears your curses.',
-  'A hourglass': `Heals ${REGEN.amount} every 0.5 s for 2.5 s. A counterspell ends it.`,
-  'A aegis': `${AEGIS_HP} armor that soaks direct hits, draining ${AEGIS_DRAIN} a second.`,
-  'U scythe': `They take ${DOOM_DMG} unless they throw a spell at ${pct(DOOM_LIFT)}+ power within ${secs(DOOM_MS)}.`,
-  'U veil': `Hides your charge and drawing from them for ${secs(SHROUD_MS)}.`,
-  'U blade': 'Double damage if they have a curse: burning, chilled, static, Doomed and more.',
-  'magma volcano': `Sign C, F, E, then draw. The second element locks the mix. Burns them for ${MAGMA[1]} over 5 s.`,
-  'storm cloud': `${STORM.count} pulses of ${STORM.pulse}, on 0.35 s, off 0.6 s. A throw while it's on fizzles and costs them ${STORM.zap}.`,
-  'glacier iceberg': `Arrives after ${secs(GLACIER_MS)} and can't be parried. Only a Fire + Ice combo counterspell stops it.`,
-  'twilight yinyang': `For ${secs(TWILIGHT_MS)}, you take ${pct(TWILIGHT_GUARD)} less damage and they take +${pct(TWILIGHT_EXPOSE)}.`,
-  'steam puff': `Their next ${STEAM_SHOTS} attacks miss, for up to ${secs(STEAM_MS)}.`,
-  'thermal thermo': `Burns them for ${THERMAL.burn} and chills them: their next hit taken does +${pct(THERMAL.chill)}, for ${secs(THERMAL.chillMs)}.`,
-  'plasma plasma': `Burns them, knocks off their charge, and drops their elements and parry to ${pct(PLASMA.cap)} power.`,
-  'sunfire sun': `Burns them for ${SUNFIRE[1]} over 6 s and heals you the same.`,
-  'grave tomb': `No healing or armor for them, for ${secs(GRAVE.ms)}. A Heal clears it but heals nothing.`,
-  'W circle': `If they still hold the element yours beats, they're stunned until your next hit, up to ${secs(COUNTER_SILENCE_MS)}. Needs ${pct(COUNTER_CUTOFF)}+ power in that element. Water beats Fire, Fire beats Ice, Ice beats Earth, Earth beats Lightning, Lightning beats Water.`,
-  'W jab': `Sign and push, no drawing. Stops a plain element charge only. Hit: they can't act for ${secs(INTERRUPT_LOCK_MS)}. Miss, or under ${pct(COUNTER_CUTOFF)} power: you can't act for ${secs(WHIFF_MS)}.`,
-  'A circle': "Angelic beats Unholy. Any element's counterspell also stops a heal charge or a regen.",
-  'U circle': 'Unholy beats Angelic. Angelic and Unholy can only be countered with the full counterspell.',
-  'CIW circle': 'Sign C and the two elements that beat the combo, then draw the counterspell. Ice and Water beat Magma. Fire and Ice also break a Glacier on its way.',
+  'E battlements': 'Knocks off their charge at 100% Earth power.',
+  'L line': "Static: their throws fizzle while it's on.",
+  'A star': `Heals and clears curses. Your next hit +${pct(BLESS.bonus)}.`,
+  'A hourglass': `Heals ${REGEN.amount} every 0.5 s for 2.5 s.`,
+  'A aegis': `${AEGIS_HP} armor, draining ${AEGIS_DRAIN} a second.`,
+  'U scythe': `Throw a spell within ${secs(DOOM_MS)} or take ${DOOM_DMG}.`,
+  'U veil': `Hides your casting for ${secs(SHROUD_MS)}.`,
+  'U blade': 'Double damage on a cursed target.',
+  'magma volcano': `Sign C, F, E, then draw. Burns ${MAGMA[1]} over 5 s.`,
+  'storm cloud': `${STORM.count} pulses of ${STORM.pulse}. Throwing in one costs them ${STORM.zap}.`,
+  'glacier iceberg': `Lands after ${secs(GLACIER_MS)} and can't be parried. A Fire counterspell stops it.`,
+  'twilight yinyang': `For ${secs(TWILIGHT_MS)}: you take ${pct(TWILIGHT_GUARD)} less, they take +${pct(TWILIGHT_EXPOSE)}.`,
+  'steam puff': `Their next ${STEAM_SHOTS} attacks miss.`,
+  'thermal thermo': `Burns ${THERMAL.burn}. Their next hit taken +${pct(THERMAL.chill)}.`,
+  'plasma plasma': `Knocks off their charge. Their power drops to ${pct(PLASMA.cap)}.`,
+  'sunfire sun': `Burns ${SUNFIRE[1]} over 6 s and heals you the same.`,
+  'grave tomb': `No healing or armor for them for ${secs(GRAVE.ms)}.`,
+  'W circle': `Sign the element that beats theirs, then draw this. Stuns them up to ${secs(COUNTER_SILENCE_MS)}.`,
+  'A circle': 'Angelic beats Unholy. Any counterspell also stops a heal.',
+  'U circle': 'Unholy beats Angelic.',
+  'CIW circle': 'Sign C and the two elements that beat the combo, then draw this.',
 }
 
 /** How to draw each shape: count and orientation. */
@@ -93,42 +93,47 @@ const BASICS: { title: string; points: string[] }[] = [
 ]
 
 /** Read-only cards after the spells: things you can't practise on the dummy. */
-const END: { title: string; points: string[]; try?: 'parry' | 'two'; icons?: RowIcon[] }[] = [
+type TryKind = 'parry' | 'two' | 'counter'
+const END: { title: string; points: string[]; try?: TryKind; icons?: RowIcon[] }[] = [
   {
     title: 'Status',
     points: [
-      "Can't act: your hand shows this ring, draining as the timer, with a word saying why.",
-      'Other statuses are icons under each health bar. Red edge hurts you, green helps. The Spellbook lists them all.',
+      "Can't act: a ring on your hand drains as the timer.",
+      'Other statuses sit under each health bar. Red edge hurts, green helps.',
     ],
     icons: LEGEND_HAND,
   },
   {
     title: 'Power',
     points: [
-      `Each cast lowers that element's power ${pct(POWER_STEP)}, ${pct(POWER_STEP / 2)} for lights, Angelic and interrupts. Lowest ${pct(POWER_FLOOR)}.`,
+      `Each cast lowers that element's power ${pct(POWER_STEP)}. Lights and Angelic ${pct(POWER_STEP / 2)}.`,
       `It comes back ${pct(POWER_STEP)} every ${secs(POWER_DECAY_MS)}.`,
-      `Low-power spells hit softer, with weaker, shorter effects. Under ${pct(STATIC_CUTOFF)}, Lightning adds no static and counters and interrupts don't work.`,
-      'Elements below full power show under each health bar, like I 70.',
+      `Low power means weaker spells. Under ${pct(STATIC_CUTOFF)}, counters fail.`,
     ],
   },
   {
     title: 'Parry',
     try: 'parry',
     points: [
-      `Push both hands at the camera in the last ${PARRY_WINDOWS.light} ms before a spell hits you. The ring around your hands shows that moment.`,
-      'It goes back at your parry power. Parried back again, 50%. A third parry destroys it.',
-      `Each parry, hit or miss, lowers your parry's power ${pct(POWER_STEP)}: at 70%, 70% goes back and 30% hits you.`,
-      `Miss: can't throw or parry for ${secs(PARRY_MISS_MS)}. Parrying drops your charge. Counterspells and Glacier can't be parried.`,
+      `Push both hands at the camera in the last ${PARRY_WINDOWS.light} ms before a hit. The ring shows when.`,
+      'It flies back at them.',
+      `Miss: no throws or parries for ${secs(PARRY_MISS_MS)}.`,
+    ],
+  },
+  {
+    title: 'Counterspell',
+    try: 'counter',
+    points: [
+      'Water beats Fire, Fire beats Ice, Ice beats Earth, Earth beats Lightning, Lightning beats Water.',
+      `Sign the one that beats theirs, draw a circle with a line, push. Lands while they still hold it: stunned up to ${secs(COUNTER_SILENCE_MS)}.`,
     ],
   },
   {
     title: 'Two opponents',
     try: 'two',
     points: [
-      "With a spell ready, your signing hand aims: the side of the screen it's on picks the enemy.",
-      'Heals with a teammate: your hand on its own side heals you, across heals them.',
-      'Not aiming: it goes to whoever last hit you, or else the weakest enemy.',
-      '"Aiming at you" marks a spell coming your way.',
+      'With a spell ready, the side your signing hand is on picks the enemy.',
+      'Not aiming: it goes to whoever last hit you.',
     ],
   },
 ]
@@ -143,7 +148,6 @@ const STEPS: Step[] = [
   { el: 'U', shape: 'blade' },
   ...(COMBOS_ON ? Object.entries(COMBO_SHAPE).map(([el, shape]) => ({ el, shape })) : []),
   { el: 'W', shape: COUNTER },
-  { el: 'W', shape: QUICK },
   { el: 'A', shape: COUNTER },
   { el: 'U', shape: COUNTER },
   ...(COMBOS_ON ? [{ el: 'CIW', shape: COUNTER }] : []),
@@ -160,7 +164,7 @@ const CHAPTER = {
   status: { name: 'Status', color: '#b197fc' },
 }
 const chapterOf = (st: Step) =>
-  st.shape === COUNTER || st.shape === QUICK ? CHAPTER.defense
+  st.shape === COUNTER ? CHAPTER.defense
   : st.el === 'A' || st.el === 'U' ? CHAPTER.magic
   : st.el in COMBO_SHAPE ? CHAPTER.combos
   : st.shape === 'line' || st.shape === 'h' ? CHAPTER.elements
@@ -182,10 +186,11 @@ const press = (fn: () => void) => ({
 })
 const LAST = STEPS.length + END.length // the "You're ready" card
 
-export function Tutorial({ notes, onHome, drawHand, onTry }: { notes: Snapshot['notes']; onHome: () => void; drawHand: Hand; onTry: (kind: 'parry' | 'two' | null) => void }) {
+export type { TryKind }
+export function Tutorial({ notes, onHome, drawHand, onTry }: { notes: Snapshot['notes']; onHome: () => void; drawHand: Hand; onTry: (kind: TryKind | null) => void }) {
   const [i, setI] = useState(-BASICS.length)
-  const [trying, setTrying] = useState<'parry' | 'two' | null>(null)
-  const tryIt = (kind: 'parry' | 'two' | null) => {
+  const [trying, setTrying] = useState<TryKind | null>(null)
+  const tryIt = (kind: TryKind | null) => {
     setTrying(kind)
     onTry(kind)
   }
@@ -266,14 +271,14 @@ export function Tutorial({ notes, onHome, drawHand, onTry }: { notes: Snapshot['
       // Card minimized: the practice runs, one button brings the card back.
       return (
         <div className="tut-mini">
-          <b>{trying === 'parry' ? 'Parry the heavy Earth' : 'Aim at a dummy'}</b>
+          <b>{trying === 'parry' ? 'Parry the heavy Earth' : trying === 'counter' ? 'It charges Fire: counter with Water' : 'Aim at a dummy'}</b>
           <button {...press(() => tryIt(null))}>Back to the card</button>
         </div>
       )
     return (
       <div className="tutorial">
         <div className="tut-card book-card">
-          <Tag ch={b.try === 'parry' ? CHAPTER.defense : CHAPTER.status} />
+          <Tag ch={b.try === 'parry' || b.try === 'counter' ? CHAPTER.defense : CHAPTER.status} />
           <div className="tut-head">
             <b className="tut-title">{b.title}</b>
             <span className="tut-count">
@@ -346,15 +351,11 @@ export function Tutorial({ notes, onHome, drawHand, onTry }: { notes: Snapshot['
             </figure>
             <figure>
               <b className="tut-hand">{drawHand === 'right' ? 'Right hand' : 'Left hand'}</b>
-              {step.shape === QUICK ? (
-                <div className="tut-push">Push!</div>
-              ) : (
-                <svg viewBox="0 0 40 40" key={i} role="img" aria-label={`Draw: ${FORMS[step.shape]}`}>
-                  <path d={SHAPE_PATHS[step.shape]} className="tut-ghost" />
-                  <path d={SHAPE_PATHS[step.shape]} pathLength={1} className="tut-draw" />
-                  <circle cx={SHAPE_STARTS[step.shape][0]} cy={SHAPE_STARTS[step.shape][1]} r="2" fill="#fff" />
-                </svg>
-              )}
+              <svg viewBox="0 0 40 40" key={i} role="img" aria-label={`Draw: ${FORMS[step.shape]}`}>
+                <path d={SHAPE_PATHS[step.shape]} className="tut-ghost" />
+                <path d={SHAPE_PATHS[step.shape]} pathLength={1} className="tut-draw" />
+                <circle cx={SHAPE_STARTS[step.shape][0]} cy={SHAPE_STARTS[step.shape][1]} r="2" fill="#fff" />
+              </svg>
               <figcaption>
                 {FORMS[step.shape]}
                 {HINTS[step.shape] && <small className="tut-hint">{HINTS[step.shape]}</small>}

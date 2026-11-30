@@ -585,3 +585,23 @@ cast second is unchanged (the creep isn't cast time), but the foe gets 1.5 s mor
 counter (a mixed counter takes about as long as a combo to draw), heal first, or race it with damage. It moves
 further from Magma (90, lands at once) toward a slow, telegraphed threat; it still can't be parried, so it stays
 the safest big hit against a strong parrier. Bots not retuned (on request).
+
+### Quick interrupt removed (Nov 30)
+The sign-and-push interrupt (no drawing) is gone: it erased long casts for almost no effort and was easy to abuse.
+Stopping a spell now always costs a drawing (counterspell) or a timed parry. Check vs the rest: lights and heavies
+are answered by parry; signatures and combos by counterspell, parry, Earthquake/Plasma knock-off; heals by
+counterspell. Big casts get safer, so Shroud (hides your element from counterspells) still has a job. Bots now always
+use the full counterspell (the "interrupter" habit circles mid-drawing instead).
+
+### Soaked, Blessed, Glacier melts (Nov 30)
+Fixes the gaps in `plans/sequences.md`. Water hits leave Soaked (4 s): the next Lightning hit +50%, and it's a
+curse for Execute. Heal leaves Blessed (4 s): your next direct hit +30%. A plain Fire counterspell now shatters
+Glacier. Check vs the rest: Water → Lightning heavy lands 24 + Water's 16 = 40 over two heavies, about Ice → Earth
+(12 + 36 = 48), so it doesn't top the best setup. Blessed is capped by Heal's cost (Angelic power, a slow star
+drawing). Glacier stays unparryable but now has a single-element answer, so it's a threat instead of a must-play.
+Bots not retuned: they don't seek Soaked or Blessed yet.
+
+### Glacier 6 s, status icons, bots use Soaked/Blessed (Nov 30)
+Glacier creeps 6 s (was 8): a plain Fire counterspell now answers it, so it can be faster. Soaked and Blessed get
+status icons (drop, sparkle). Bots: Lightning heavy (or Thunderbolt) into a soak, a heavy while Blessed, and smart
+bots with Water and Lightning open with a Water light to set up the soak. Heal still heals in full; Blessed is extra.

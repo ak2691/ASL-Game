@@ -1,4 +1,4 @@
-# ASL Wizard: web app
+# Abracaduel: web app
 
 The game (React + TypeScript + Vite). How it fits together: `Tech Stack.md` at the repo root.
 

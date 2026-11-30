@@ -1,5 +1,5 @@
 // Friends (plans/accounts.md "Friends and chat"): find wizards by name, requests, the list with who's online,
-// party invites, and remove, block or report. No text chat (Nov 28: only quick chat, in matches). Live over the
+// party invites, and remove or block. No text chat (Nov 28: only quick chat, in matches). Live over the
 // app's friends socket (friends.ts).
 import { useEffect, useState } from 'react'
 import { HomeButton } from './HomeCorner'
@@ -103,7 +103,7 @@ export function FriendsPage({ onHome, onPlay }: { onHome: () => void; onPlay: ()
   )
 }
 
-/** Above a profile: Back, and what you can do with this wizard (add, invite, remove, block, report). */
+/** Above a profile: Back, and what you can do with this wizard (add, invite, remove, block). */
 function ProfileActions({ name, signedIn, onBack, onInvite }: { name: string; signedIn: boolean; onBack: () => void; onInvite: (name: string) => void }) {
   const me = useMe()
   const f = useFriends()
@@ -148,15 +148,6 @@ function ProfileActions({ name, signedIn, onBack, onInvite }: { name: string; si
               Block
             </button>
           )}
-          <button
-            className="account-out"
-            onClick={() => {
-              const reason = prompt(`Why are you reporting ${name}?`)
-              if (reason !== null) friendsSend({ t: 'friends', op: 'report', name, reason })
-            }}
-          >
-            Report
-          </button>
         </div>
       )}
     </>

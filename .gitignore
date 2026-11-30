@@ -21,3 +21,5 @@ CLAUDE.md
 .env
 .env.*
 !.env.example
+
+plans/sequences.md

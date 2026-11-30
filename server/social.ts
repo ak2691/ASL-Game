@@ -94,12 +94,6 @@ export function createSocial(d: SocialDeps) {
         case 'unblock':
           await db.query('DELETE FROM blocks WHERE user_id = $1 AND blocked_id = $2', [id, them])
           break
-        case 'report': {
-          const reason = String(msg.reason ?? '').slice(0, 300) || 'No reason given'
-          await db.query('INSERT INTO reports (reporter_id, reported_id, reason) VALUES ($1, $2, $3)', [id, them, reason])
-          d.send(ws, { t: 'notice', msg: 'Thanks. We got your report.' })
-          return
-        }
         default:
           return
       }

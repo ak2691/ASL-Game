@@ -75,6 +75,8 @@ const EMPTY_VIEW: CombatView = {
   shroud: { player: 0, enemy: 0 },
   guard: { player: 0, enemy: 0 },
   exposed: { player: 0, enemy: 0 },
+  soaked: { player: 0, enemy: 0 },
+  blessed: { player: 0, enemy: 0 },
   fog: { player: 0, enemy: 0 },
   fogShots: { player: 0, enemy: 0 },
   noHeal: { player: 0, enemy: 0 },

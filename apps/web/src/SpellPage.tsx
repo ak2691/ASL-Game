@@ -248,7 +248,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   team.pools = { enemy: dummyPool, enemy2: dummyPool2 }
   // Dummy pace (both dummies): cast time as a % of the default, and the time between casts.
   const [pace, setPaceState] = useState(() => (tut ? { castPct: 100, gapMs: GAP_MS.def, parryPct: 0, spellPct: {}, template: null } : loadDummyPace()))
-  dummy.current.castPct = team.castPct = pace.castPct
+  const counterTry = useRef(false) // the Tutorial's counterspell try: a slow Meteor (castPct 300)
+  dummy.current.castPct = team.castPct = counterTry.current ? 300 : pace.castPct
   dummy.current.gapMs = team.gapMs = pace.gapMs
   dummy.current.parryPct = team.parryPct = pace.parryPct
   dummy.current.spellPct = team.spellPct = pace.spellPct
@@ -331,12 +332,15 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
     return null
   }
   const dummyPools = useMemo((): [string[], string[]] => [dummyPool, dummyPool2], [dummyPool, dummyPool2])
-  // Tutorial "Try it": the dummy throws heavy Earth for you to parry, or two dummies to aim at.
+  // Tutorial "Try it": the dummy throws heavy Earth for you to parry, a slow Meteor to counter, or two dummies to aim at.
   // Nothing here is saved: leaving the try puts the dummy back the way it was.
-  const tutorialTry = (kind: 'parry' | 'two' | null) => {
+  const tutorialTry = (kind: 'parry' | 'two' | 'counter' | null) => {
     setTwoFoes(kind === 'two', false)
-    dummy.current.pool = kind === 'parry' ? ['E:h'] : dummyPool
-    setDummyAttacks(kind === 'parry')
+    dummy.current.pool = kind === 'parry' ? ['E:h'] : kind === 'counter' ? ['F:flame'] : dummyPool
+    // Counterspell try: a slow Meteor, so there's time to sign W and draw the counter while it holds Fire.
+    counterTry.current = kind === 'counter'
+    dummy.current.castPct = kind === 'counter' ? 300 : pace.castPct
+    setDummyAttacks(kind === 'parry' || kind === 'counter')
   }
   const [fight, setFight] = useState<Snapshot>(() => arena.current.update(0))
   useEffect(() => {

@@ -584,7 +584,7 @@ function Impact({ b, landed = false }: { b: Bolt; landed?: boolean }) {
     <div className={`impact ${b.kind} tier-${b.tier}`} style={{ color: b.color, '--d': d(), '--fly': d() } as Vars}>
       <div className="impact-flash" />
       {parts}
-      <span className="impact-name">{b.kind === 'counter' ? 'Interrupted!' : b.name}</span>
+      <span className="impact-name">{b.kind === 'counter' ? 'Countered!' : b.name}</span>
     </div>
   )
 }
@@ -600,6 +600,10 @@ export function StatusFx({ side, view }: { side: Fid; view: CombatView }) {
     if (knocks > seenKnocks.current) setKnockId(knocks)
     seenKnocks.current = knocks
   }, [knocks])
+  // Stunned (Nov 30): a strong effect, so it shows big: a glowing edge and a title with a draining bar.
+  const silencePeak = useRef(0)
+  if (silenced <= 0) silencePeak.current = 0
+  else if (silenced > silencePeak.current) silencePeak.current = silenced
   const r = rng(side === 'player' ? 7 : 13)
   const st = view.static[side]
   return (
@@ -632,7 +636,12 @@ export function StatusFx({ side, view }: { side: Fid; view: CombatView }) {
             })}
         </div>
       )}
-      {silenced > 0 && <div className="st-silence" />}
+      {silenced > 0 && (
+        <div className="st-silence">
+          <b>Stunned</b>
+          <i style={{ '--f': silenced / (silencePeak.current || silenced) } as Vars} />
+        </div>
+      )}
       {knockId !== null && (
         <div key={knockId} className="st-knock" onAnimationEnd={() => setKnockId(null)}>
           {Array.from({ length: 10 }, (_, i) => (
@@ -802,6 +811,7 @@ export function StatusRow({ view, side, hand = false, max = 5 }: { view: CombatV
     st && { k: view.storm[side] ? 'storm' : 'static', dim: st === 'gap' },
     view.burning[side] && { k: 'burn' },
     view.exposed[side] > 0 && { k: 'exposed', ms: view.exposed[side] },
+    (view.soaked?.[side] ?? 0) > 0 && { k: 'soaked', ms: view.soaked[side] },
     view.fog[side] > 0 && { k: 'fog', ms: view.fog[side], n: view.fogShots?.[side] },
     view.noHeal[side] > 0 && { k: 'noHeal', ms: view.noHeal[side] },
     view.glacier[side] > 0 && { k: 'glacier', ms: view.glacier[side] },
@@ -809,6 +819,7 @@ export function StatusRow({ view, side, hand = false, max = 5 }: { view: CombatV
     view.mirror[side] > 0 && { k: 'mirror', ms: view.mirror[side], good: true },
     view.shroud[side] > 0 && { k: 'shroud', ms: view.shroud[side], good: true },
     view.guard[side] > 0 && { k: 'guard', ms: view.guard[side], good: true },
+    (view.blessed?.[side] ?? 0) > 0 && { k: 'blessed', ms: view.blessed[side], good: true },
   ] as (It | false | null | undefined)[]).filter((x): x is It => !!x)
   // Each timer's length = its value when it first showed (or grew).
   const seen = new Set(items.map((t) => t.k))

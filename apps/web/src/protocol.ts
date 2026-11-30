@@ -42,7 +42,6 @@ export type ClientMsg =
 export type SocialMsg =
   | { t: 'friends'; op: 'list' }
   | { t: 'friends'; op: 'add' | 'accept' | 'decline' | 'remove' | 'block' | 'unblock'; name: string }
-  | { t: 'friends'; op: 'report'; name: string; reason?: string }
   | { t: 'invite'; name: string } // to your party (made if you have none)
 
 export type Presence = 'offline' | 'online' | 'queue' | 'match'
@@ -125,4 +124,4 @@ export interface StateFields extends CombatView {
 /** Fields that count down (ms left). On the wire they're end times on the server's clock (0 = none), so they
  *  stay the same between events and aren't resent; the browser counts them down itself. */
 // `power` is sent the same way: for each weakened element, the time it's back to full power (POWER_DECAY_MS per stack).
-export const COUNTDOWNS = ['silenced', 'chillMs', 'fizzled', 'staggered', 'locked', 'recover', 'mirror', 'doom', 'shroud', 'guard', 'exposed', 'fog', 'noHeal', 'glacier'] as const satisfies readonly (keyof CombatView)[]
+export const COUNTDOWNS = ['silenced', 'chillMs', 'fizzled', 'staggered', 'locked', 'recover', 'mirror', 'doom', 'shroud', 'guard', 'exposed', 'soaked', 'blessed', 'fog', 'noHeal', 'glacier'] as const satisfies readonly (keyof CombatView)[]

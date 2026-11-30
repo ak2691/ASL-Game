@@ -11,6 +11,11 @@
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		# Nov 30 (security pass): no other site may frame the game (clickjacking a page that has your camera),
+		# and only our own page may ask for the camera; no microphone, location or payment APIs.
+		X-Frame-Options "DENY"
+		Content-Security-Policy "frame-ancestors 'none'"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=()"
 		-Server
 	}
 
