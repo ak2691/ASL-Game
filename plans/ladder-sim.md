@@ -161,3 +161,76 @@ Each floor vs two fixed yardsticks (Morwen, Rook); each column should rise floor
 
 ```
 Then Master Ito every 1150 -> 1080: Ito vs Morwen 33% -> 70% (quick run).
+
+## Nov 30, 30 games, after supers (bots super from Brother Alden up)
+
+```
+Each floor vs the floor below it (win rate of the higher floor; over 50% = it is harder):
+  Pip              vs Old Bram          63%   avg 136 s
+  Miss Hollis      vs Pip               97%   avg 110 s
+  Brother Alden    vs Miss Hollis      100%   avg 134 s
+  Morwen           vs Brother Alden     60%   avg 136 s
+  Master Ito       vs Morwen            47%   avg 129 s
+  Nyx              vs Master Ito        70%   avg 246 s, 7 draws
+  Proctor Vell     vs Nyx               83%   avg 139 s
+  Rook             vs Proctor Vell      77%   avg 124 s
+  Gideon           vs Rook              87%   avg 119 s
+  Tamsin           vs Gideon            80%   avg 103 s
+  Lady Glass       vs Tamsin            80%   avg 103 s
+  The Archwizard   vs Lady Glass        73%   avg 84 s
+
+Each floor vs two fixed yardsticks (Morwen, Rook); each column should rise floor by floor:
+  Old Bram           0%     0%
+  Pip                7%     0%
+  Miss Hollis       30%     0%
+  Brother Alden     50%     0%
+  Morwen             --     0%
+  Master Ito        27%     0%
+  Nyx               83%     3%
+  Proctor Vell      97%    17%
+  Rook             100%     --
+  Gideon           100%    90%
+  Tamsin           100%   100%
+  Lady Glass       100%   100%
+  The Archwizard   100%   100%
+```
+Out of order: Master Ito < Morwen (47%; vs the Morwen yardstick Ito 27% sits under Brother Alden 50%). Nyx vs Ito still
+draws (7). Top half steep as before (73-87% per step).
+
+## Nov 30, after tuning (30 games)
+Master Ito: every 1080 -> 1000, speed 0.8 -> 0.78, counter habit 0.6 -> 0.45 (waits less), heals under 20% (was 30%),
+Aegis/utility 0.2 -> 0.1. Ito stalled against healers (vs Brother Alden 25 of 30 hit the time cap). New: `npm run sim -- 30
+pairs=tide:hexer,zealot:tide` runs only those pairings, for quick tuning.
+
+```
+Each floor vs the floor below it (win rate of the higher floor; over 50% = it is harder):
+  Pip              vs Old Bram          60%   avg 135 s
+  Miss Hollis      vs Pip               93%   avg 110 s
+  Brother Alden    vs Miss Hollis      100%   avg 133 s
+  Morwen           vs Brother Alden     73%   avg 132 s
+  Master Ito       vs Morwen            57%   avg 127 s
+  Nyx              vs Master Ito        63%   avg 238 s, 5 draws
+  Proctor Vell     vs Nyx               77%   avg 144 s
+  Rook             vs Proctor Vell      77%   avg 113 s
+  Gideon           vs Rook              90%   avg 118 s
+  Tamsin           vs Gideon            87%   avg 100 s
+  Lady Glass       vs Tamsin            63%   avg 104 s
+  The Archwizard   vs Lady Glass        77%   avg 88 s
+
+Each floor vs two fixed yardsticks (Morwen, Rook); each column should rise floor by floor:
+  Old Bram           0%     0%
+  Pip                0%     0%
+  Miss Hollis       30%     0%
+  Brother Alden     40%     0%
+  Morwen             --     0%
+  Master Ito        53%     0%
+  Nyx               73%     3%
+  Proctor Vell      97%    10%
+  Rook             100%     --
+  Gideon           100%    87%
+  Tamsin           100%   100%
+  Lady Glass       100%   100%
+  The Archwizard   100%   100%
+```
+All in order. Yardstick columns rise floor by floor. Head to head, Brother Alden still edges out Ito (two healers
+stall); Nyx vs Ito keeps a few draws.

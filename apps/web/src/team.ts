@@ -1,7 +1,7 @@
 // Training dummy with a second enemy (Overview.md, "Team modes"): you against two dummies, each with
 // its own spells. Nobody can be hurt. The fight engine supports teams; this is the first use of it.
 import { signsFor } from './spells'
-import { Combat, type Fid, type FighterSpec } from './combat'
+import { SUPER_MIN_MS, SUPER_PULL_MS, Combat, canSuper, type Fid, type FighterSpec } from './combat'
 import type { BotInfo } from './duo'
 import { DUMMY_EVERY_MS, dummyParry, dummyPick, dummySpell, signTimes, spellOf, type Arena, type OppCast, type Snapshot } from './battle'
 
@@ -14,7 +14,7 @@ const SPECS: FighterSpec[] = [
   { id: 'enemy2', team: 'enemy', maxHp: Infinity },
 ]
 
-type BotCast = ReturnType<typeof spellOf> & { start: number; ends: number; signs?: { at: number; el: string }[] }
+type BotCast = ReturnType<typeof spellOf> & { start: number; ends: number; signs?: { at: number; el: string }[]; pulled?: number }
 
 export interface TeamSnapshot extends Snapshot {
   casts: Record<Fid, OppCast | null> // each dummy's spell in progress
@@ -29,6 +29,8 @@ export class TeamArena implements Arena {
   gapMs = DUMMY_EVERY_MS // time between casts
   pools: Record<Fid, string[]> = { enemy: [], enemy2: [] } // spells each may throw, as "element:shape"
   parryPct = 0 // chance a dummy parries a spell thrown at it (always on time)
+  pullPct = 0 // chance a dummy pulls back a heavy or bigger (a super: pulls back pullMs)
+  pullMs = 0 // how long a super's pull lasts (0 = random, SUPER_MIN_MS..SUPER_PULL_MS)
   private parrySeen = new Set<number>()
   private casts: Record<Fid, BotCast | null> = {}
   private nextAt: Record<Fid, number> = {}
@@ -65,8 +67,8 @@ export class TeamArena implements Arena {
   uncharge() {
     this.combat.uncharge('player')
   }
-  push() {
-    this.combat.push('player', performance.now())
+  push(heldMs = 0) {
+    this.combat.push('player', performance.now(), heldMs)
   }
   parry() {
     this.combat.parry('player', performance.now())
@@ -93,7 +95,8 @@ export class TeamArena implements Arena {
       const [el, shape] = dummyPick(pool, this.combat.view(now).shroud[id] > 0)
       const sp = dummySpell(el, shape, ((this.spellPct[`${el}:${shape}`] ?? 100) * this.castPct) / 10000)
       const signs = signsFor(el) // a combo: C, then its two letters right after, then it draws
-      this.casts[id] = { ...sp, start: now, ends: now + sp.chargeMs + sp.drawMs + sp.readyMs, signs: signTimes(sp, signs, now) }
+      const pulled = canSuper(el, shape) && Math.random() * 100 < this.pullPct ? this.pullMs || SUPER_MIN_MS + Math.random() * (SUPER_PULL_MS - SUPER_MIN_MS) : 0
+      this.casts[id] = { ...sp, start: now, ends: now + sp.chargeMs + sp.drawMs + sp.readyMs + pulled, signs: signTimes(sp, signs, now), pulled }
       // Aimed as it starts, so you can see it's coming at you.
       this.combat.aim(id, el === 'A' ? null : 'player')
       this.combat.sign(id, signs[0], now)
@@ -105,7 +108,7 @@ export class TeamArena implements Arena {
       this.casts[id] = null
       this.nextAt[id] = now + this.gapMs * (1 + (Math.random() * 2 - 1) * JITTER)
       this.combat.drew(id, c.shape, now)
-      this.combat.push(id, now)
+      this.combat.push(id, now, c.pulled ?? 0)
     }
   }
 
@@ -123,6 +126,7 @@ export class TeamArena implements Arena {
       points: e.points.slice(0, Math.max(0, Math.ceil(drawn * e.points.length))),
       view: { aspect: 1, fit: 'contain' },
       progress: t / (e.ends - e.start),
+      pull: e.pulled && now > e.ends - e.pulled ? Math.min(1, (now - (e.ends - e.pulled)) / SUPER_PULL_MS) : undefined,
     }
   }
 

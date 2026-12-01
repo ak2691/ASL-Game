@@ -6,6 +6,10 @@ const PANELS = '.tut-body, .tutorial, .dm-body, .menu-card, .book-leaf.right, .t
 
 function check(el: Element) {
   const e = el as HTMLElement
+  // The arrows' margins cancel the panel's gap (App.css), so showing or hiding them never moves the content.
+  const cs = getComputedStyle(e)
+  const gap = cs.display.includes('flex') && cs.flexDirection.startsWith('column') ? cs.rowGap : '0px'
+  if (e.style.getPropertyValue('--panel-gap') !== gap) e.style.setProperty('--panel-gap', gap === 'normal' ? '0px' : gap)
   const more = e.scrollHeight - e.clientHeight - e.scrollTop > 6
   e.classList.toggle('more-below', more)
   e.classList.toggle('more-above', e.scrollTop > 6) // the Tower opens scrolled to its bottom floor

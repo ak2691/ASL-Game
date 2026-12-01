@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   HEAL, REGEN, AEGIS_DRAIN, AEGIS_HP, GLACIER_DMG, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SHOTS, STORM, SUNFIRE, THERMAL,
   TWILIGHT_MS, DOOM_DMG, DOOM_MS, DOOM_LIFT, SHROUD_MS, EXECUTE, BURN, CHILL, CHILL_MS, CHILL_HEAVY_MS, COUNTER_SILENCE_MS, FIZZLE_LOCK_MS, PRISON_CHILL,
-  PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, STATIC_CUTOFF, COUNTER_CUTOFF, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, POWER_FLOOR, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, SOAK, BLESS,
+  PRISON_SILENCE_MS, PUNCH, READY_LIFE_MS, STATIC_PULSES, STATIC_CUTOFF, COUNTER_CUTOFF, PARRY_MISS_MS, TWILIGHT_GUARD, TWILIGHT_EXPOSE, POWER_STEP, POWER_FLOOR, POWER_DECAY_MS, PARRY_WINDOWS, TIDAL_HEAL, SUPER_PULL_MS, SUPER_MIN_MS, SUPER_BOOST, SUPER_COMBO_BOOST, SUPER_FLY, SUPER_STACKS, SUPER_PARRY_MS, SOAK, BLESS,
   SIG_HIT,
 } from './combat'
 import { COMBO, COMBO_CHARGES, COMBO_MIX, COMBO_SHAPE, COMBOS_ON, COUNTER, ELEMENTS, SIGNATURE } from './spells'
@@ -296,7 +296,8 @@ function StatusSpread({ ch }: { ch: { name: string; color: string } }) {
 const PAGES: Page[] = [
   { ch: 'basics', title: 'Charge', art: <div className="book-signs wrap">{[...ATTACK_ELS, 'A', 'U'].map((l) => <span key={l} className="book-sign-cap" style={{ color: ELEMENTS[l].color }}><Sign l={l} size={68} /><small>{ELEMENTS[l].name}</small></span>)}</div>, how: 'Sign a letter with one hand and hold it.', does: 'Your hand charges with that element. Open all five fingers and hold to drop it.' },
   { ch: 'basics', title: 'Draw', art: <DrawDemo />, how: "Keep holding the letter. Trace a shape with your other hand's index finger.", does: 'Open your signing hand to finish. The yellow dot is one place to start: any start or direction works.' },
-  { ch: 'basics', title: 'Throw', art: <ThrowArt />, how: 'Open your signing hand to a 5, then push it at the camera.', does: `Push within ${s(READY_LIFE_MS)} of drawing, or the spell fizzles.` },
+  { ch: 'basics', title: 'Throw', art: <ThrowArt />, how: 'Open your signing hand to a 5, then push it quickly at the camera.', does: `A slow drift doesn't count. Push within ${s(READY_LIFE_MS)} of drawing, or the spell fizzles.` },
+  { ch: 'basics', title: 'Super', art: <ThrowArt />, how: `With a heavy or bigger attack ready, pull your signing hand back quickly, hold, then push.`, does: `The longer you hold, the harder it hits and the slower it flies, from ${s(SUPER_MIN_MS)} up to ${s(SUPER_PULL_MS)}. A ring on your hand fills while you hold. Can't super: lights, counterspells, Angelic spells, Shroud, Twilight or Glacier.`, chips: [`Up to ${SUPER_BOOST}× damage`, `Combos up to ${SUPER_COMBO_BOOST}×`, `Up to ${SUPER_FLY}× slower`, `Parry window up to ${SUPER_PARRY_MS} ms`, `Power up to −${SUPER_STACKS * POWER_STEP * 100}%`] },
   { ch: 'basics', title: 'Who beats who', art: cycle, how: 'Each element beats the next one, round the circle. Angelic and Unholy beat each other.', does: 'Counter with the element that beats theirs.' },
   ...ATTACK_ELS.flatMap((el): Page[] => [
     { ch: 'elements', title: `${ELEMENTS[el].name} light`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="line" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw one line.`, does: ATTACK_DOES[el](0), chips: [`${PUNCH[el][0]} dmg`, 'Fast'] },

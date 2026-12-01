@@ -605,3 +605,16 @@ Bots not retuned: they don't seek Soaked or Blessed yet.
 Glacier creeps 6 s (was 8): a plain Fire counterspell now answers it, so it can be faster. Soaked and Blessed get
 status icons (drop, sparkle). Bots: Lightning heavy (or Thunderbolt) into a soak, a heavy while Blessed, and smart
 bots with Water and Lightning open with a Water light to set up the soak. Heal still heals in full; Blessed is extra.
+
+### Supers (pull back, Nov 30, starting values, untested)
+Pull the hand back with a heavy or bigger attack ready, hold, then push. It scales with the hold: under 250 ms a
+plain throw; from 250 ms (k = 1/4) to 1 s (k = 1, full; Nov 30: was 750 ms) every number scales linearly. Full: ×1.5 damage and
+burns (combos ×1.25; Nov 30: was ×1.4 / ×1.2, buffed for the 1 s hold; durations never longer), ×2 flight (heavy 700 → 1400 ms, signature 850 → 1700, combo 900 → 1800),
+2 wear stacks (normally 1), parry window 200 ms (normally 100). At 250 ms: ×1.13, ×1.25 flight, 1.25 stacks,
+125 ms window. Earth heavy at 500 ms: 30 dmg, 1050 ms flight; at 1 s: 36, 1400. Magma full: 113.
+Getting hit while pulling changes nothing: the hold is the cost (damage taken, time for them to counterspell).
+Attacks only: not for lights, counterspells, Angelic (heals, Regen, Aegis), Shroud, Twilight or Glacier (a 12 s
+creep would just clutter the screen). Doom stays in. Two casts of one element at full: 150 + 40 = 190% vs 100 + 70 = 170%, so the payoff is timing, now with a range of flight speeds to line up. Wider parry window
+(was 100 ms): a 1.4 s spell was hard to time with others in the air, and its job is landing alongside them. A parried
+super comes back at normal strength. Online, the server times the pull itself and caps the hold the browser reports.
+Training dummies pull back a random 250 ms to 1 s ("Supers" chance); bots don't use supers yet.

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { COMBOS_ON, COMBO_SHAPE, COUNTER, FORMS, SIGNATURE, chargeInfo, signsFor, spellName } from './spells'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
 import type { Snapshot } from './battle'
-import { AEGIS_DRAIN, AEGIS_HP, DOOM_DMG, MAGMA, REGEN, SHROUD_MS, SUNFIRE, THERMAL, COUNTER_SILENCE_MS, DOOM_MS, GLACIER_MS, PARRY_MISS_MS, PARRY_WINDOWS, POWER_DECAY_MS, STATIC_CUTOFF, POWER_STEP, GRAVE, PLASMA, STORM, STEAM_SHOTS, TWILIGHT_EXPOSE, TWILIGHT_GUARD, TWILIGHT_MS, BLESS, SOAK } from './combat'
+import { AEGIS_DRAIN, AEGIS_HP, DOOM_DMG, MAGMA, REGEN, SHROUD_MS, SUNFIRE, THERMAL, COUNTER_SILENCE_MS, DOOM_MS, GLACIER_MS, PARRY_MISS_MS, PARRY_WINDOWS, POWER_DECAY_MS, STATIC_CUTOFF, POWER_STEP, GRAVE, PLASMA, SUPER_PULL_MS, SUPER_MIN_MS, SUPER_BOOST, SUPER_COMBO_BOOST, SUPER_FLY, SUPER_PARRY_MS, STORM, STEAM_SHOTS, TWILIGHT_EXPOSE, TWILIGHT_GUARD, TWILIGHT_MS, BLESS, SOAK } from './combat'
 import type { Hand } from './recognition'
 import { IconLegend } from './effects'
 import { LEGEND_HAND, type RowIcon } from './statusIcons'
@@ -21,7 +21,7 @@ const pct = (f: number) => `${Math.round(f * 100)}%`
 
 // Numbers come from combat.ts so the tips never go stale.
 const TIPS: Record<string, string> = {
-  'F line': 'Hold F, trace a line, then open your hand and push.',
+  'F line': 'Hold F, trace a line, then open your hand and push it quickly at the camera.',
   'F h': 'Both posts run the full height.',
   'F flame': 'Signatures hit harder but are stricter. Exactly 4 spikes.',
   'I line': "A wrong shape fizzles: no throws for 0.5 s.",
@@ -93,7 +93,7 @@ const BASICS: { title: string; points: string[] }[] = [
 ]
 
 /** Read-only cards after the spells: things you can't practise on the dummy. */
-type TryKind = 'parry' | 'two' | 'counter'
+type TryKind = 'parry' | 'two' | 'counter' | 'super'
 const END: { title: string; points: string[]; try?: TryKind; icons?: RowIcon[] }[] = [
   {
     title: 'Status',
@@ -112,10 +112,20 @@ const END: { title: string; points: string[]; try?: TryKind; icons?: RowIcon[] }
     ],
   },
   {
+    title: 'Super',
+    try: 'super',
+    points: [
+      `With a heavy or bigger attack ready, pull your hand back quickly, hold, then push.`,
+      `Hold at least ${secs(SUPER_MIN_MS)}. The longer you hold, up to ${secs(SUPER_PULL_MS)}, the harder it hits and the slower it flies.`,
+      `Full: ${SUPER_BOOST}× damage (combos ${SUPER_COMBO_BOOST}×), ${SUPER_FLY}× slower, double power cost, ${SUPER_PARRY_MS} ms parry window.`,
+      "Can't super: lights, counterspells, Angelic spells, Shroud, Twilight or Glacier.",
+    ],
+  },
+  {
     title: 'Parry',
     try: 'parry',
     points: [
-      `Push both hands at the camera in the last ${PARRY_WINDOWS.light} ms before a hit. The ring shows when.`,
+      `Push both hands quickly at the camera in the last ${PARRY_WINDOWS.light} ms before a hit. The ring shows when.`,
       'It flies back at them.',
       `Miss: no throws or parries for ${secs(PARRY_MISS_MS)}.`,
     ],
@@ -192,9 +202,11 @@ export function Tutorial({ notes, onHome, drawHand, onTry }: { notes: Snapshot['
   const [trying, setTrying] = useState<TryKind | null>(null)
   const tryIt = (kind: TryKind | null) => {
     setTrying(kind)
+    setLastSuper(null)
     onTry(kind)
   }
   const [done, setDone] = useState(() => new Set<number>())
+  const [lastSuper, setLastSuper] = useState<number | null>(null) // the Super try: how full your last super was
   const seen = useRef(new Set<number>())
   const step = STEPS[i]
   // Page arrows, the same as the Spellbook's: back, page number, forward.
@@ -222,17 +234,19 @@ export function Tutorial({ notes, onHome, drawHand, onTry }: { notes: Snapshot['
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   useEffect(() => {
-    if (!step) return
-    const want = spellName(step.el, step.shape)
+    if (!step && trying !== 'super') return
+    const want = step ? spellName(step.el, step.shape) : null
     for (const n of notes) {
       if (seen.current.has(n.id)) continue
       seen.current.add(n.id)
-      if (n.side === 'player' && n.ok && n.name === want) {
+      // The Super try: how full each throw was (only spells that can super count).
+      if (trying === 'super' && n.side === 'player' && n.super !== undefined) setLastSuper(n.super)
+      if (want && n.side === 'player' && n.ok && n.name === want) {
         setDone((d) => new Set(d).add(i))
         setI((x) => x + 1)
       }
     }
-  }, [notes, step, i])
+  }, [notes, step, i, trying])
 
   useEffect(() => {
     if (trying) tryIt(null)
@@ -271,14 +285,26 @@ export function Tutorial({ notes, onHome, drawHand, onTry }: { notes: Snapshot['
       // Card minimized: the practice runs, one button brings the card back.
       return (
         <div className="tut-mini">
-          <b>{trying === 'parry' ? 'Parry the heavy Earth' : trying === 'counter' ? 'It charges Fire: counter with Water' : 'Aim at a dummy'}</b>
+          <b>
+            {trying === 'parry'
+              ? 'Parry the heavy Earth'
+              : trying === 'counter'
+                ? 'It charges Fire: counter with Water'
+                : trying === 'super'
+                  ? lastSuper === null
+                    ? 'Ready a heavy, pull back quickly, hold, push'
+                    : lastSuper
+                      ? `Super at ${Math.round(lastSuper * 100)}%`
+                      : 'Plain throw: hold the pull longer'
+                  : 'Aim at a dummy'}
+          </b>
           <button {...press(() => tryIt(null))}>Back to the card</button>
         </div>
       )
     return (
       <div className="tutorial">
         <div className="tut-card book-card">
-          <Tag ch={b.try === 'parry' || b.try === 'counter' ? CHAPTER.defense : CHAPTER.status} />
+          <Tag ch={b.try === 'parry' || b.try === 'counter' ? CHAPTER.defense : b.try === 'super' ? CHAPTER.basics : CHAPTER.status} />
           <div className="tut-head">
             <b className="tut-title">{b.title}</b>
             <span className="tut-count">

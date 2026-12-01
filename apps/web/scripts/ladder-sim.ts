@@ -83,6 +83,16 @@ const pct = (x: number) => `${Math.round(x * 100)}%`.padStart(4)
 const name = (d: Difficulty) => LADDER.find((b) => b.id === d)!.name.padEnd(16)
 const t0 = Date.now()
 
+// Only some pairings (for tuning): `npm run sim -- 30 pairs=tide:hexer,zealot:tide` (higher floor first).
+if (process.argv[3]?.startsWith('pairs=')) {
+  console.log(`\nLadder sim: ${n} games, chosen pairings (win rate of the first)\n`)
+  for (const p of process.argv[3].slice(6).split(',')) {
+    const [a, b] = p.split(':') as [Difficulty, Difficulty]
+    const r = series(a, b, n)
+    console.log(`  ${name(a)} vs ${name(b)} ${pct(r.rate)}   avg ${r.avgS.toFixed(0)} s${r.draws ? `, ${r.draws} draws` : ''}`)
+  }
+  process.exit(0)
+}
 console.log(`\nLadder sim: ${n} games per pairing\n`)
 console.log('Each floor vs the floor below it (win rate of the higher floor; over 50% = it is harder):')
 for (let i = 1; i < LADDER.length; i++) {

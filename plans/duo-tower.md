@@ -187,3 +187,62 @@ the cap. A bot-vs-bot endgame; with people attacking it shouldn't happen. 20 gam
 100%, 5 beats 4 45% (4 draws), 4 vs 2x cleric 20% (4 draws).
 Later (Nov 26): floor 4 plays at Pip's numbers (was Miss Hollis's). 20 games: 4 beats 3 100%, 5 beats 4 70%
 (1 draw), 4 vs 2x cleric 5% (3 draws).
+
+## Nov 30, duo sim, 30 games, after supers
+
+```
+Ladder (higher floor vs the one below)
+   2 beats  1:  80%   draws 1   avg 244 s
+   3 beats  2: 100%   draws 0   avg 178 s
+   4 beats  3:  93%   draws 0   avg 157 s
+   5 beats  4:  67%   draws 2   avg 177 s
+   6 beats  5:  93%   draws 0   avg 123 s
+   7 beats  6: 100%   draws 0   avg 124 s
+   8 beats  7:  57%   draws 0   avg 120 s
+   9 beats  8: 100%   draws 0   avg 87 s
+  10 beats  9:  90%   draws 0   avg 97 s
+
+Reference (floor vs two 1v1 tower bots of its matching floor)
+   1 vs 2x pebble   :   3%   draws 0   avg 185 s
+   2 vs 2x ember    :  23%   draws 0   avg 179 s
+   3 vs 2x frost    :  30%   draws 0   avg 132 s
+   4 vs 2x cleric   :   7%   draws 8   avg 217 s
+   5 vs 2x hexer    :  37%   draws 0   avg 112 s
+   6 vs 2x zealot   :  23%   draws 3   avg 176 s
+   7 vs 2x warden   :  47%   draws 0   avg 120 s
+   8 vs 2x adept    :  30%   draws 0   avg 137 s
+   9 vs 2x magus    :  77%   draws 0   avg 107 s
+  10 vs 2x lich     :  43%   draws 0   avg 104 s
+```
+Weak spots: 8 barely beats 7 (57%); 4 vs 2x Brother Alden 7% with 8 draws; 9 sits above its reference (77% vs 2x Gideon).
+
+## Nov 30, after tuning (30 games)
+Floor 8: Rook plays at Rook's own skill (was Proctor Vell's). Floor 9: Lady Glass plays at Gideon's skill (was
+Tamsin's; the pair beat two Gideons 77%).
+
+```
+Ladder (higher floor vs the one below)
+   2 beats  1:  83%   draws 0   avg 227 s
+   3 beats  2: 100%   draws 0   avg 168 s
+   4 beats  3:  73%   draws 0   avg 157 s
+   5 beats  4:  73%   draws 1   avg 157 s
+   6 beats  5: 100%   draws 0   avg 117 s
+   7 beats  6: 100%   draws 0   avg 114 s
+   8 beats  7:  70%   draws 0   avg 117 s
+   9 beats  8:  77%   draws 0   avg 115 s
+  10 beats  9:  93%   draws 0   avg 86 s
+
+Reference (floor vs two 1v1 tower bots of its matching floor)
+   1 vs 2x pebble   :   7%   draws 0   avg 182 s
+   2 vs 2x ember    :  23%   draws 0   avg 171 s
+   3 vs 2x frost    :  10%   draws 0   avg 133 s
+   4 vs 2x cleric   :   7%   draws 4   avg 216 s
+   5 vs 2x hexer    :  53%   draws 0   avg 118 s
+   6 vs 2x zealot   :  33%   draws 2   avg 168 s
+   7 vs 2x warden   :  67%   draws 0   avg 123 s
+   8 vs 2x adept    :  30%   draws 0   avg 136 s
+   9 vs 2x magus    :  23%   draws 0   avg 117 s
+  10 vs 2x lich     :  43%   draws 0   avg 101 s
+```
+Every floor beats the one below. Floor 4 still draws a few vs two Brother Aldens (healers). At 30 games a row
+swings about 15%: floor 7 vs its reference read 47%, 73% and 67% across runs with no change to it.

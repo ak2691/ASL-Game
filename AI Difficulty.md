@@ -110,6 +110,12 @@ Each cast first rolls the Angelic/Unholy chance. If it passes, the spell is pick
 - **Your Shroud:** it's blind. Once per charge it guesses: a random counterspell, or rushing its own spell.
 - **Doomed:** it skips its wait and throws a light attack at once.
 
+## Supers
+
+- **Its own:** from Brother Alden up, a share of its heavy-or-bigger attacks are supers: 12% at Alden, 10% Morwen, 12% Ito, 14% Nyx, 16% Vell, 18% Rook, 22% Gideon, 26% Tamsin, 30% Lady Glass, 35% The Archwizard. It pulls back a random 0.25 to 1 s after readying (you see the sparks gather), then throws. Never as a bait. Old Bram, Pip and Miss Hollis never super.
+- **Yours:** the moment you pull back, it rolls a counterspell again, at better odds (its react chance up to 75% as `smart` rises). Your hold is the opening.
+- First pass: random holds only. Timing a super to land with its next fast spell is for later, if playtests want it.
+
 ## Upkeep and goals
 - How each difficulty plays (chances, speed, patterns) is in `AI Difficulty.md` (local, gitignored). Update it whenever the `AI` table or AI logic in `apps/web/src/battle.ts` changes.
 - Goal: spamming one move should never win, on any difficulty. Adept still punishes mashing (intro bots before it don't).
@@ -132,3 +138,5 @@ Each cast first rolls the Angelic/Unholy chance. If it passes, the spell is pick
 - Nov 25, 2026 (later): intro bots also hint the combo counterspell ("Counter with C, Ice, Water") once a combo locks in; Warden shows it for combos only, after 1.5 s.
 - Nov 25, 2026 (interrupts): its interrupts follow the same rules as yours: a miss locks it out for 1 s, a landed one locks you out for 0.75 s. Its `miss` share (wrong-element counters) now costs it that second.
 - Nov 27, 2026 (feints): every rung from Pip up handles feints (bail, feint memory, fizzle punish, baits) and dodges; dodges now check that your counter would land first. plans/feints.md.
+- Nov 30, 2026 (sims): Master Ito faster (every 1000, speed 0.78), waits less (counter habit 0.45), heals under 20%, less Aegis: it stalled against healers. Duo floor 8 Rook at Rook's skill, floor 9 Lady Glass at Gideon's. plans/ladder-sim.md, plans/duo-tower.md.
+- Nov 30, 2026 (supers): bots super from Brother Alden up (`superPct`), with random holds, and counter your pull back more often. Online tower bots show the same sparks.

@@ -79,8 +79,8 @@ export const DUO_FLOORS: DuoFloor[] = [
   { pair: [{ who: 'morwen', skill: 'frost', kit: 'hexer' }, { who: 'nyx', skill: 'frost', kit: 'zealot' }], plan: 'curse', strength: 0.45, slow: 1.4, lag: 700, habit: 'One curses, the other finishes' },
   { pair: [{ who: 'ito', skill: 'zealot', kit: 'tide' }, { who: 'kai', skill: 'zealot', kit: 'pebble', mod: { els: ['F', 'L', 'E'], moves: { line: 10, h: 60, signature: 30 }, habitStrength: 0.7 } }], plan: 'bait', strength: 0.6, slow: 1.15, habit: 'Kai shows off, Ito punishes' },
   { pair: [{ who: 'vell', skill: 'warden', kit: 'warden' }, { who: 'quill', skill: 'warden', kit: 'warden', mod: { els: ['I', 'W', 'L', 'E'] } }], plan: 'stagger', strength: 0.6, slow: 1.2, habit: 'They take turns' },
-  { pair: [{ who: 'rook', skill: 'warden', kit: 'adept' }, { who: 'juno', skill: 'warden', kit: 'adept', mod: { combos: ['storm', 'sunfire', 'thermal'], comboRate: 0.18, habit: 'combo' } }], plan: 'exam', examOf: ['swap', 'swap', 'focus', 'curse', 'bait', 'stagger', 'setup'], strength: 0.45, slow: 1.3, lag: 800, habit: 'Exam: hit one, the other hits back' },
-  { pair: [{ who: 'gideon', skill: 'magus', kit: 'magus' }, { who: 'glass', skill: 'archmage', kit: 'lich' }], plan: 'punish', strength: 0.35, slow: 1.3, habit: 'She learns you, he punishes' },
+  { pair: [{ who: 'rook', skill: 'adept', kit: 'adept' }, { who: 'juno', skill: 'warden', kit: 'adept', mod: { combos: ['storm', 'sunfire', 'thermal'], comboRate: 0.18, habit: 'combo' } }], plan: 'exam', examOf: ['swap', 'swap', 'focus', 'curse', 'bait', 'stagger', 'setup'], strength: 0.45, slow: 1.3, lag: 800, habit: 'Exam: hit one, the other hits back' },
+  { pair: [{ who: 'gideon', skill: 'magus', kit: 'magus' }, { who: 'glass', skill: 'magus', kit: 'lich' }], plan: 'punish', strength: 0.35, slow: 1.3, habit: 'She learns you, he punishes' },
   { pair: [{ who: 'archwizard', skill: 'lich', kit: 'ascendant' }, { who: 'bramx', skill: 'lich', kit: 'pebble', mod: { els: ALL_EL, moves: { line: 15, h: 55, signature: 30 }, magic: ['aegis', 'scythe', 'veil', 'blade'], healBelow: 0.3, habitStrength: 0.35, combos: ['magma', 'glacier', 'grave', 'thermal'], comboRate: 0.2 } }], plan: 'final', strength: 0.35, slow: 1.2, habit: 'Final exam: they change plans when you do' },
 ]
 export const DUO_TOP = DUO_FLOORS.length
@@ -140,9 +140,9 @@ class Lens {
   isSilenced = (s: Fid, now: number) => this.c.isSilenced(this.real(s), now)
   parry = (s: Fid, now: number) => this.c.parry(this.real(s), now)
   powerOf = (s: Fid, el: string, now: number) => this.c.powerOf(this.real(s), el, now)
-  push = (s: Fid, now: number) => {
+  push = (s: Fid, now: number, heldMs = 0) => {
     if (s === 'enemy') this.c.aim(this.me, this.target) // attacks go to its target; heals still go to the most hurt friend
-    return this.c.push(this.real(s), now)
+    return this.c.push(this.real(s), now, heldMs)
   }
   sign = (s: Fid, el: string, now: number) => this.c.sign(this.real(s), el, now)
   staticAt = (s: Fid, now: number) => this.c.staticAt(this.real(s), now)

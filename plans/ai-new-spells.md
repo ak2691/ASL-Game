@@ -47,3 +47,4 @@ Also update: `AI Difficulty.md` (keep it in sync), the dummy's spell pool (`sett
 ## Log
 
 - Nov 25, 2026: Holy renamed Angelic (signed A). Sanctuary (2 s invincibility, ankh drawing) designed but on hold: it was a cop-out answer to Glacier and Doom. If revived: Doom's countdown keeps running, and a Glacier that lands during it waits and hits when it ends.
+- Nov 30, 2026: Supers (pull back to throw a heavy-or-bigger attack stronger and slower) sorted as meta-changing. First pass built without the full question round (the user deferred AI numbers to playtests): bots super from Brother Alden up with random holds, and counterspell more when you pull back. Later: top rungs timing supers to land with their next spell. See AI Difficulty.md, Supers.

@@ -135,6 +135,7 @@ export interface Note {
   color: string
   ok: boolean
   t: number
+  super?: number // a spell that could super: how full it was (superK; 0 = a plain throw)
 }
 
 export interface Float {
@@ -148,6 +149,22 @@ export interface Float {
 /** How long a thrown spell flies before it lands (its effects apply on landing). */
 export const FLY_MS = { light: 320, heavy: 700, signature: 850 }
 const COMBO_FLY_MS = 900
+// Super (Nov 30, starting values, untested; "charge" is the element you sign): pull the hand back with a heavy or
+// bigger attack ready, hold, then push. It scales with the hold, from SUPER_MIN_MS (k = 1/3) up to SUPER_PULL_MS
+// (k = 1, full): up to SUPER_BOOST harder (combos SUPER_COMBO_BOOST; damage and burns, never longer), up to
+// SUPER_FLY slower, up to SUPER_STACKS power stacks, parry window up to SUPER_PARRY_MS. Shorter holds: a plain
+// throw. Getting hit while pulling changes nothing; a parried super comes back at normal strength.
+export const SUPER_PULL_MS = 1000 // Nov 30: was 750
+export const SUPER_MIN_MS = 250
+/** How much of a super a hold of `heldMs` gives: 0 (none), else SUPER_MIN_MS / SUPER_PULL_MS up to 1. */
+export const superK = (heldMs: number) => (heldMs < SUPER_MIN_MS ? 0 : Math.min(1, heldMs / SUPER_PULL_MS))
+export const SUPER_BOOST = 1.5 // Nov 30: was 1.4 (the full hold went 0.75 s -> 1 s)
+export const SUPER_COMBO_BOOST = 1.25 // combos hit far harder already (Nov 30: was 1.2)
+export const SUPER_FLY = 2 // Nov 30: was 1.5
+export const SUPER_STACKS = 2
+/** Attacks only, heavy and up: no lights, counterspells, Angelic (heals, Regen, Aegis), Shroud, Twilight (no damage) or Glacier. */
+export const canSuper = (el: string, shape: string) =>
+  !!shape && shape !== 'line' && shape !== QUICK && shape !== COUNTER && shape !== 'veil' && el !== 'glacier' && el !== 'A' && el !== 'twilight'
 /** Counters are already hard to land, so they fly faster: the counterspell 2×, the quick interrupt 3×. */
 const flyMs = (shape: string, tier: keyof typeof FLY_MS, el: string) => (shape === COUNTER ? 240 : shape === QUICK ? 160 : el in COMBO_CHARGES ? COMBO_FLY_MS : FLY_MS[tier])
 /** How long a spell flies before it lands (Duo Tower: a pair times its landings, not its throws). */
@@ -158,7 +175,12 @@ export function flightOf(el: string, shape: string) {
   return flyMs(shape, tier, el)
 }
 /** How long before impact a parry catches this spell. */
-export const parryMs = (b: Pick<Bolt, 'tier' | 'el' | 'reflected'>) => (b.reflected ? PARRY_WINDOW_MS : b.el in COMBO_CHARGES ? PARRY_WINDOWS.combo : PARRY_WINDOWS[b.tier])
+export const SUPER_PARRY_MS = 200 // Nov 30: a charged spell's parry window (slow spells are hard to time, more so among others)
+export const parryMs = (b: Pick<Bolt, 'tier' | 'el' | 'reflected'> & { superK?: number }) => {
+  if (b.reflected) return PARRY_WINDOW_MS
+  const base = b.el in COMBO_CHARGES ? PARRY_WINDOWS.combo : PARRY_WINDOWS[b.tier]
+  return b.superK ? Math.round(base + (SUPER_PARRY_MS - base) * b.superK) : base
+}
 
 /** A thrown spell, for the cast animation (its name flies from the caster to the target). */
 export interface Bolt {
@@ -178,6 +200,8 @@ export interface Bolt {
   parried?: boolean // sent back (or ended) by a parry before it landed
   reflected?: boolean // this bolt is a parry's reflection (not a fresh throw)
   power?: number // share of its damage (1, or less once reflected or weakened)
+  charged?: boolean // a super (pulled back before the throw): stronger and slower
+  superK?: number // how much of a super (see superK)
   parryMs?: number // its parry window (ms before impact)
   t: number
 }
@@ -423,8 +447,8 @@ export class Combat {
     return b
   }
 
-  private note(side: Fid, name: string, detail: string, color: string, ok: boolean, now: number) {
-    this.notes.push({ id: this.nextId++, side, name, detail, color, ok, t: now })
+  private note(side: Fid, name: string, detail: string, color: string, ok: boolean, now: number, sup?: number) {
+    this.notes.push({ id: this.nextId++, side, name, detail, color, ok, t: now, ...(sup !== undefined ? { super: sup } : {}) })
   }
 
   private float(side: Fid, text: string, color: string, now: number) {
@@ -536,7 +560,7 @@ export class Combat {
 
   /** An effect's length, shrunk by the landing spell's power, never below `min`. */
   private dur(ms: number, min = 0) {
-    return Math.max(min, Math.round(ms * this.landScale))
+    return Math.max(min, Math.round(ms * Math.min(1, this.landScale))) // a charged spell never lasts longer
   }
 
   /** Interrupted or whiffed: no signing, drawing or throwing. */
@@ -700,7 +724,7 @@ export class Combat {
 
   /** A push toward the camera: throws the readied spell. Returns null if there was nothing to throw.
    *  (The quick interrupt, a push with no drawing, was removed Nov 30.) */
-  push(side: Fid, now: number): CastResult | null {
+  push(side: Fid, now: number, heldMs = 0): CastResult | null {
     if (this.winner || this.isOut(side)) return null
     if (this.parryLockUntil[side] > now || this.isLocked(side, now)) return null // recovering from a parry, or locked out
     if (this.fizzledUntil[side] > now) {
@@ -711,11 +735,11 @@ export class Combat {
     let el: string, shape: string
     if (r) [el, shape] = [r.el, r.shape]
     else return null // (the quick interrupt, a push with only a charge, was removed Nov 30)
-    return this.cast(side, el, shape, now)
+    return this.cast(side, el, shape, now, canSuper(el, shape) ? superK(heldMs) : 0)
   }
 
   /** `caster` throws a spell (or a counterspell). */
-  private cast(caster: Fid, el: string, shape: string, now: number): CastResult {
+  private cast(caster: Fid, el: string, shape: string, now: number, k = 0): CastResult {
     if (this.winner || !isValidSpell(el, shape)) return 'invalid'
     if (this.isSilenced(caster, now)) return 'silenced'
     if (this.fizzledUntil[caster] > now || this.parryLockUntil[caster] > now || this.isLocked(caster, now)) return 'fizzled'
@@ -749,12 +773,17 @@ export class Combat {
     }
     this.charge[caster] = null // throwing uses up your charge
     this.ready[caster] = null
-    this.note(caster, spellName(el, shape), FORMS[shape] ?? '', color, true, now)
+    this.note(caster, spellName(el, shape), FORMS[shape] ?? '', color, true, now, canSuper(el, shape) ? k : undefined)
     const self = (el === 'A' && shape !== COUNTER) || shape === 'veil' // spells on yourself (Angelic, and Shroud); a Angelic counterspell flies
     const kind = shape === COUNTER || shape === QUICK ? 'counter' : self ? 'heal' : 'hit'
     const bolt = this.bolt(caster, target, spellName(el, shape), color, kind, now, el, shape)
     // Heals take effect at once; everything else flies across and acts when it lands.
     if (el === 'glacier') bolt.fly = GLACIER_MS // it creeps across, and no parry stops it
+    if (k) {
+      bolt.charged = true
+      bolt.superK = k
+      bolt.fly = Math.round(bolt.fly * (1 + (SUPER_FLY - 1) * k))
+    }
     const landAt = self ? now : now + bolt.fly
     if (kind === 'hit' && el !== 'glacier') bolt.parryable = true
     // Steam: an attack thrown from the fog misses, and uses up one of its misses.
@@ -767,7 +796,7 @@ export class Combat {
       if (els.length) castPower = els.reduce((t, e) => t + this.powerOf(caster, e, now), 0) / els.length
       // Capped at the floor: 30% is the bottom, and recovery starts right away (no hidden stacks under it).
       // Lights and Angelic (heal, regen, Aegis: one element, nothing to rotate to; Nov 25) add half a stack.
-      const step = shape === 'line' || el === 'A' ? 0.5 : 1
+      const step = k ? 1 + (SUPER_STACKS - 1) * k : shape === 'line' || el === 'A' ? 0.5 : 1
       for (const e of els) this.loss[caster][e] = { n: Math.min(POWER_MAX_STACKS, this.lossOf(caster, e, now) + step), at: now }
       if (castPower < 1) bolt.power = castPower
     }
@@ -793,7 +822,7 @@ export class Combat {
       } else this.float(caster, 'Too weak to lift Doom', ELEMENTS.U.color, now)
     }
     if (bolt.parryable) bolt.parryMs = parryMs(bolt)
-    this.flying.push({ caster, target, el, shape, landAt, bolt, miss, castPower, weak })
+    this.flying.push({ caster, target, el, shape, landAt, bolt, miss, castPower, weak, power: k ? 1 + ((el in COMBO_CHARGES ? SUPER_COMBO_BOOST : SUPER_BOOST) - 1) * k : undefined })
     this.update(now)
     return 'ok'
   }

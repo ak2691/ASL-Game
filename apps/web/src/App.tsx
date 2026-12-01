@@ -5,6 +5,7 @@ import { SpellPage, type Mode } from './SpellPage'
 import { getOnlineFlag } from './online'
 import { Spellbook } from './Spellbook'
 import { PrivacyPage } from './PrivacyPage'
+import { SettingsPage } from './SettingsPage'
 import { HomeCorner } from './HomeCorner'
 import { HomeBackdrop } from './HomeBackdrop'
 import { Portrait } from './Ladder'
@@ -53,6 +54,8 @@ export default function App() {
         <Spellbook onHome={() => slideTo(null)} />
       ) : mode === 'privacy' ? (
         <PrivacyPage onHome={() => slideTo(null)} />
+      ) : mode === 'settings' ? (
+        <SettingsPage onHome={() => slideTo(null)} />
       ) : mode === 'friends' ? (
         <FriendsPage onHome={() => slideTo(null)} onPlay={() => slideTo('online')} />
       ) : mode === 'account' ? (
@@ -67,7 +70,7 @@ export default function App() {
   )
 }
 
-type Page = Mode | 'guide' | 'privacy' | 'account' | 'friends'
+type Page = Mode | 'guide' | 'privacy' | 'account' | 'friends' | 'settings'
 
 function Home({ slideTo }: { slideTo: (m: Page) => void }) {
   return (
@@ -78,7 +81,7 @@ function Home({ slideTo }: { slideTo: (m: Page) => void }) {
         <AccountChip onOpen={() => slideTo('account')} />
       </div>
       <InviteToast onJoin={() => slideTo('online')} />
-      <HomeCorner onGuide={() => slideTo('guide')} />
+      <HomeCorner onGuide={() => slideTo('guide')} onSettings={() => slideTo('settings')} />
       <div className="home-brand">
         <img className="hero-logo" src="/logo.svg" alt="" />
         <h1 className="logo">Abracaduel</h1>

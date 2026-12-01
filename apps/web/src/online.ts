@@ -1,6 +1,6 @@
 // Online play: one WebSocket to the game server. The server runs the fight; this mirrors its
 // state for the page, relays your casting steps, and builds the opponent's cast from theirs.
-import { MAX_HP, POWER_DECAY_MS, POWER_FLOOR, POWER_STEP, type CombatView, type Fid } from './combat'
+import { MAX_HP, POWER_DECAY_MS, POWER_FLOOR, POWER_STEP, SUPER_PULL_MS, type CombatView, type Fid } from './combat'
 import { spellOf, type Arena, type OppCast, type Pt01 } from './battle'
 import { COUNTDOWNS, type ClientMsg, type DuoRoom, type OppEvent, type PartyInfo, type QueueInfo, type SeatInfo, type ServerMsg, type StateFields } from './protocol'
 import type { BotInfo } from './duo'
@@ -437,6 +437,9 @@ export class OnlineArena implements Arena {
       case 'cast':
         set(null)
         return
+      case 'pull':
+        if (cur) set({ ...cur, pullAt: performance.now() })
+        return
     }
   }
 
@@ -456,8 +459,11 @@ export class OnlineArena implements Arena {
     this.outbox = []
     this.send({ t: 'cleared' })
   }
-  push() {
-    this.send({ t: 'push' })
+  pull() {
+    this.send({ t: 'pull' })
+  }
+  push(heldMs = 0) {
+    this.send(heldMs ? { t: 'push', held: Math.round(heldMs) } : { t: 'push' })
   }
   /** Team fights: who your next throw goes to (sent only when it changes). */
   aim(target: Fid | null) {
@@ -485,7 +491,10 @@ export class OnlineArena implements Arena {
       if (o?.phase === 'ready' && !this.view.ready[id]) this.casts[id] = null
       else if (o?.phase === 'charge' && !this.view.charge[id]) this.casts[id] = null
     }
-    const casts = { ...this.casts, ...this.botCasts() }
+    // A super's pull back: how far along (their pull was timed from when the server relayed it).
+    const now = performance.now()
+    const live = Object.fromEntries(Object.entries(this.casts).map(([id, c]) => [id, c?.pullAt !== undefined ? { ...c, pull: Math.min(1, (now - c.pullAt) / SUPER_PULL_MS) } : c]))
+    const casts = { ...live, ...this.botCasts() }
     return { ...this.viewNow(), casts, enemyCast: casts.enemy ?? null, conn: this.conn, bots: this.bots, names: this.names, running: this.info.phase === 'fighting' }
   }
 
@@ -512,6 +521,7 @@ export class OnlineArena implements Arena {
         points: c.phase === 'charge' ? [] : pts.slice(0, Math.max(0, Math.ceil(c.drawn * pts.length))),
         view: { aspect: 1, fit: 'contain' },
         progress: c.progress,
+        pull: c.pull,
       }
     }
     return out

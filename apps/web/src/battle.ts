@@ -1,6 +1,6 @@
 // Arenas: what the Spells page fights in. Practice = an AI enemy in the browser; online = a real
 // opponent through the server (online.ts). Both give the page the same Snapshot to draw.
-import { CHILL_HEAVY_MS, CHILL_MS, THERMAL, Combat, COUNTER_CUTOFF, POWER_STEP, FIZZLE_LOCK_MS, FLY_MS, TWILIGHT_MS, MAX_HP, PARRY_POWER, PARRY_WINDOW_MS, STATIC_CUTOFF, type CombatView, type Fid, type Side, flightOf } from './combat'
+import { CHILL_HEAVY_MS, CHILL_MS, THERMAL, Combat, COUNTER_CUTOFF, POWER_STEP, FIZZLE_LOCK_MS, FLY_MS, TWILIGHT_MS, MAX_HP, PARRY_POWER, PARRY_WINDOW_MS, STATIC_CUTOFF, SUPER_PULL_MS, SUPER_MIN_MS, canSuper, type CombatView, type Fid, type Side, flightOf } from './combat'
 import { BEATS, chargeInfo, COMBOS_ON, COMBO_MIX, COMBO_SHAPE, COUNTER, QUICK, SIGNATURE, SPELL_TAGS, type SpellTag, hasTag, UNHOLY_SHAPES, ANGELIC_SHAPES, mixCounter, signsFor, spellName } from './spells'
 import { samplePath } from './shapePaths'
 import { spiralPoints } from './shapes'
@@ -24,6 +24,8 @@ export interface OppCast {
   // panel the way their camera filled theirs ('cover'); the AI's square box, shown whole ('contain').
   view: { aspect: number; fit: 'cover' | 'contain' }
   progress: number | null // 0..1 through the cast (AI only: a real player has no fixed timing)
+  pullAt?: number // online: when they started a super's pull back (local time)
+  pull?: number // 0..1 through a super's pull back (training dummies only: online doesn't send it yet)
 }
 
 export interface Snapshot extends CombatView {
@@ -46,7 +48,8 @@ export interface Arena {
   stroke(points: Pt01[], aspect: number): void // points added since the last call: fractions of your visible (mirrored) view, which is `aspect` wide / tall
   drew(shape: string | null): void // a finished stroke, as recognized (null = not a spell shape)
   cleared(): void // a stroke too short to count
-  push(): void // a push toward the camera
+  push(heldMs?: number): void // a push toward the camera (heldMs: a super's pull back, see combat.ts superK)
+  pull?(): void // a super's pull back started (online: the server times it and shows the opponent)
   parry(): void // both hands pushed at once
   uncharge(): void // an open hand held while charged, nothing drawn: drop the charge
   reset?(): void // training dummy: start over
@@ -112,6 +115,8 @@ export interface AiStyle {
   habit?: Habit | 'exam' | 'shapeshift' // exam: a mix of examOf, re-picked each cast; shapeshift: changes every SHIFT_MS
   habitStrength?: number
   examOf?: Habit[]
+  // Supers (Nov 30, first pass): chance a heavy-or-bigger attack is a super, held a random SUPER_MIN_MS..SUPER_PULL_MS.
+  superPct?: number
 }
 /** wall: slow heavies. spammer: Lightning lights. setup: chill, then a big hit. curser: Doom, then Execute while
  *  you're cursed. counter: waits and counters your charges. shadow: Shrouds its casts. interrupter: interrupts
@@ -139,17 +144,17 @@ export const AI: Record<Difficulty, AiStyle> = {
   pebble: { ...BOT, miss: 0.33, every: 2600, speed: 1.0, els: ['E', 'W', 'F'], moves: { line: 15, h: 80, signature: 5 }, order: 'alternate', react: 0.05, spamCounter: 0.25, habit: 'wall', habitStrength: 0.8 },
   ember: { ...BOT, bail: 0.05, feintRead: 0.1, fizzlePunish: 0, feint: 0.02, dodge: 0.03, miss: 0.28, every: 1300, speed: 0.95, els: ['F', 'L', 'I'], moves: LHS, order: 'fresh', react: 0.1, spamCounter: 0.35, habit: 'spammer', habitStrength: 0.8 },
   frost: { ...BOT, bail: 0.08, feintRead: 0.15, fizzlePunish: 0.05, feint: 0.03, dodge: 0.05, miss: 0.26, order: 'fresh', every: 1400, speed: 0.9, els: ['I', 'E', 'F'], moves: LHS, react: 0.2, spamCounter: 0.5, combos: ['thermal'], comboRate: 0.15, habit: 'setup', habitStrength: 0.8 },
-  cleric: { ...BOT, bail: 0.1, feintRead: 0.2, fizzlePunish: 0.05, feint: 0.04, dodge: 0.06, miss: 0.24, order: 'fresh', every: 1330, speed: 0.9, els: ['W', 'I', 'E'], moves: LHS, healBelow: 0.45, magic: ['aegis'], utility: 0.15, smart: 0.3, react: 0.2, spamCounter: 0.5, parry: 0.1, parrySig: 0.15, parryAim: 0.32, combos: ['glacier'], comboRate: 0.1, habit: 'exam', examOf: ['wall', 'spammer', 'setup'], habitStrength: 0.5 },
-  hexer: { setupDelay: 600, ...BOT, bail: 0.12, feintRead: 0.25, fizzlePunish: 0.08, feint: 0.05, dodge: 0.08, miss: 0.22, order: 'fresh', every: 1060, speed: 0.85, els: ['E', 'L', 'I'], moves: LHS, magic: UNHOLY_MAGIC, utility: 0.35, smart: 0.3, react: 0.25, reactMs: [1100, 1500], spamCounter: 0.55, combos: ['grave'], comboRate: 0.18, parry: 0.12, parrySig: 0.15, parryAim: 0.34, habit: 'curser', habitStrength: 0.6 },
-  tide: { setupDelay: 550, ...BOT, bail: 0.15, feintRead: 0.3, fizzlePunish: 0.1, feint: 0.06, dodge: 0.1, miss: 0.2, order: 'fresh', every: 1080, speed: 0.8, els: ['W', 'I', 'L'], moves: LHS, healBelow: 0.3, react: 0.35, reactMs: [1000, 1400], circle: 0.3, spamCounter: 0.6, combos: ['storm'], comboRate: 0.17, parry: 0.15, parrySig: 0.2, parryAim: 0.36, smart: 0.32, magic: ['aegis'], utility: 0.2, habit: 'counter', habitStrength: 0.6 },
-  zealot: { setupDelay: 500, ...BOT, bail: 0.18, feintRead: 0.35, fizzlePunish: 0.12, feint: 0.07, dodge: 0.12, miss: 0.18, order: 'fresh', every: 980, speed: 0.78, els: ['F', 'E', 'W'], moves: LHS, magic: ALL_MAGIC, utility: 0.4, smart: 0.4, healBelow: 0.25, react: 0.42, reactMs: [1000, 1400], circle: 0.3, spamCounter: 0.65, combos: ['sunfire', 'twilight'], comboRate: 0.24, comboCounter: 0.3, parry: 0.18, parrySig: 0.2, parryAim: 0.38, habit: 'shadow', habitStrength: 0.6 },
-  warden: { setupDelay: 450, ...BOT, bail: 0.2, feintRead: 0.4, fizzlePunish: 0.15, feint: 0.08, dodge: 0.14, miss: 0.17, every: 1120, speed: 0.75, healBelow: 0.25, react: 0.38, reactMs: [1000, 1300], spamCounter: 0.75, stun: 0.2, read: 0.1, magic: ALL_MAGIC, utility: 0.03, smart: 0.42, combos: ['magma', 'glacier'], comboRate: 0.12, parry: 0.2, parrySig: 0.25, parryAim: 0.4, circle: 0.32, habit: 'interrupter', habitStrength: 0.6 },
-  adept: { setupDelay: 400, parry: 0.22, parrySig: 0.28, parryAim: 0.42, reparry: 0.02, spamAt: 3, every: 800, speed: 0.68, ramp: false, healBelow: 0.3, react: 0.5, reactMs: [900, 1200], circle: 0.35, miss: 0.12, capitalize: false, reroll: 0, spamCounter: 0.8, stun: 0.3, read: 0.35, heal: 0.25, dodge: 0.15, bail: 0.3, feintRead: 0.5, fizzlePunish: 0.2, feint: 0.1, healPunish: false, drop: 0.05, utility: 0.08, smart: 0.45, combos: ['magma', 'steam'], comboRate: 0.15, comboCounter: 0.25, habit: 'exam', examOf: ['curser', 'counter', 'shadow', 'interrupter', 'combo'], habitStrength: 0.45 },
-  magus: { setupDelay: 300, parry: 0.3, parrySig: 0.35, parryAim: 0.45, reparry: 0.04, spamAt: 3, every: 760, speed: 0.62, ramp: false, healBelow: 0.33, react: 0.48, reactMs: [800, 1050], circle: 0.35, miss: 0.1, capitalize: true, reroll: 2400, spamCounter: 0.85, stun: 0.35, read: 0.45, heal: 0.5, dodge: 0.2, bail: 0.4, feintRead: 0.6, fizzlePunish: 0.3, feint: 0.12, healPunish: false, drop: 0.15, utility: 0.12, smart: 0.5, combos: ['magma', 'steam', 'storm', 'sunfire'], comboRate: 0.17, comboCounter: 0.25, habit: 'punisher', habitStrength: 0.35 },
-  archmage: { setupDelay: 250, parry: 0.42, parrySig: 0.46, parryAim: 0.48, reparry: 0.08, spamAt: 3, every: 650, speed: 0.57, ramp: true, healBelow: 0.36, react: 0.56, reactMs: [700, 950], circle: 0.45, miss: 0.07, capitalize: true, reroll: 1800, spamCounter: 0.9, stun: 0.45, read: 0.65, heal: 0.65, dodge: 0.15, bail: 0.5, feintRead: 0.7, fizzlePunish: 0.4, feint: 0.15, healPunish: false, drop: 0.28, utility: 0.2, smart: 0.75, combos: ALL_COMBOS.filter((c) => c !== 'glacier'), comboRate: 0.19, comboCounter: 0.5, habit: 'shapeshift', habitStrength: 0.35 },
-  lich: { setupDelay: 200, parry: 0.45, parrySig: 0.5, parryAim: 0.5, reparry: 0.12, spamAt: 3, every: 610, speed: 0.55, ramp: true, healBelow: 0.4, react: 0.6, reactMs: [650, 880], circle: 0.5, miss: 0.04, capitalize: true, reroll: 1400, spamCounter: 0.92, stun: 0.55, read: 0.9, heal: 0.8, dodge: 0.32, bail: 0.6, feintRead: 0.85, fizzlePunish: 0.5, feint: 0.18, healPunish: true, drop: 0.33, utility: 0.26, smart: 1, combos: ALL_COMBOS, comboRate: 0.22, comboCounter: 0.75, habit: 'mirror', habitStrength: 0.35 },
+  cleric: { superPct: 0.12, ...BOT, bail: 0.1, feintRead: 0.2, fizzlePunish: 0.05, feint: 0.04, dodge: 0.06, miss: 0.24, order: 'fresh', every: 1330, speed: 0.9, els: ['W', 'I', 'E'], moves: LHS, healBelow: 0.45, magic: ['aegis'], utility: 0.15, smart: 0.3, react: 0.2, spamCounter: 0.5, parry: 0.1, parrySig: 0.15, parryAim: 0.32, combos: ['glacier'], comboRate: 0.1, habit: 'exam', examOf: ['wall', 'spammer', 'setup'], habitStrength: 0.5 },
+  hexer: { superPct: 0.1, setupDelay: 600, ...BOT, bail: 0.12, feintRead: 0.25, fizzlePunish: 0.08, feint: 0.05, dodge: 0.08, miss: 0.22, order: 'fresh', every: 1060, speed: 0.85, els: ['E', 'L', 'I'], moves: LHS, magic: UNHOLY_MAGIC, utility: 0.35, smart: 0.3, react: 0.25, reactMs: [1100, 1500], spamCounter: 0.55, combos: ['grave'], comboRate: 0.18, parry: 0.12, parrySig: 0.15, parryAim: 0.34, habit: 'curser', habitStrength: 0.6 },
+  tide: { superPct: 0.12, setupDelay: 550, ...BOT, bail: 0.15, feintRead: 0.3, fizzlePunish: 0.1, feint: 0.06, dodge: 0.1, miss: 0.2, order: 'fresh', every: 1000, speed: 0.78, els: ['W', 'I', 'L'], moves: LHS, healBelow: 0.2, react: 0.35, reactMs: [1000, 1400], circle: 0.3, spamCounter: 0.6, combos: ['storm'], comboRate: 0.17, parry: 0.15, parrySig: 0.2, parryAim: 0.36, smart: 0.32, magic: ['aegis'], utility: 0.1, habit: 'counter', habitStrength: 0.45 },
+  zealot: { superPct: 0.14, setupDelay: 500, ...BOT, bail: 0.18, feintRead: 0.35, fizzlePunish: 0.12, feint: 0.07, dodge: 0.12, miss: 0.18, order: 'fresh', every: 980, speed: 0.78, els: ['F', 'E', 'W'], moves: LHS, magic: ALL_MAGIC, utility: 0.4, smart: 0.4, healBelow: 0.25, react: 0.42, reactMs: [1000, 1400], circle: 0.3, spamCounter: 0.65, combos: ['sunfire', 'twilight'], comboRate: 0.24, comboCounter: 0.3, parry: 0.18, parrySig: 0.2, parryAim: 0.38, habit: 'shadow', habitStrength: 0.6 },
+  warden: { superPct: 0.16, setupDelay: 450, ...BOT, bail: 0.2, feintRead: 0.4, fizzlePunish: 0.15, feint: 0.08, dodge: 0.14, miss: 0.17, every: 1120, speed: 0.75, healBelow: 0.25, react: 0.38, reactMs: [1000, 1300], spamCounter: 0.75, stun: 0.2, read: 0.1, magic: ALL_MAGIC, utility: 0.03, smart: 0.42, combos: ['magma', 'glacier'], comboRate: 0.12, parry: 0.2, parrySig: 0.25, parryAim: 0.4, circle: 0.32, habit: 'interrupter', habitStrength: 0.6 },
+  adept: { superPct: 0.18, setupDelay: 400, parry: 0.22, parrySig: 0.28, parryAim: 0.42, reparry: 0.02, spamAt: 3, every: 800, speed: 0.68, ramp: false, healBelow: 0.3, react: 0.5, reactMs: [900, 1200], circle: 0.35, miss: 0.12, capitalize: false, reroll: 0, spamCounter: 0.8, stun: 0.3, read: 0.35, heal: 0.25, dodge: 0.15, bail: 0.3, feintRead: 0.5, fizzlePunish: 0.2, feint: 0.1, healPunish: false, drop: 0.05, utility: 0.08, smart: 0.45, combos: ['magma', 'steam'], comboRate: 0.15, comboCounter: 0.25, habit: 'exam', examOf: ['curser', 'counter', 'shadow', 'interrupter', 'combo'], habitStrength: 0.45 },
+  magus: { superPct: 0.22, setupDelay: 300, parry: 0.3, parrySig: 0.35, parryAim: 0.45, reparry: 0.04, spamAt: 3, every: 760, speed: 0.62, ramp: false, healBelow: 0.33, react: 0.48, reactMs: [800, 1050], circle: 0.35, miss: 0.1, capitalize: true, reroll: 2400, spamCounter: 0.85, stun: 0.35, read: 0.45, heal: 0.5, dodge: 0.2, bail: 0.4, feintRead: 0.6, fizzlePunish: 0.3, feint: 0.12, healPunish: false, drop: 0.15, utility: 0.12, smart: 0.5, combos: ['magma', 'steam', 'storm', 'sunfire'], comboRate: 0.17, comboCounter: 0.25, habit: 'punisher', habitStrength: 0.35 },
+  archmage: { superPct: 0.26, setupDelay: 250, parry: 0.42, parrySig: 0.46, parryAim: 0.48, reparry: 0.08, spamAt: 3, every: 650, speed: 0.57, ramp: true, healBelow: 0.36, react: 0.56, reactMs: [700, 950], circle: 0.45, miss: 0.07, capitalize: true, reroll: 1800, spamCounter: 0.9, stun: 0.45, read: 0.65, heal: 0.65, dodge: 0.15, bail: 0.5, feintRead: 0.7, fizzlePunish: 0.4, feint: 0.15, healPunish: false, drop: 0.28, utility: 0.2, smart: 0.75, combos: ALL_COMBOS.filter((c) => c !== 'glacier'), comboRate: 0.19, comboCounter: 0.5, habit: 'shapeshift', habitStrength: 0.35 },
+  lich: { superPct: 0.3, setupDelay: 200, parry: 0.45, parrySig: 0.5, parryAim: 0.5, reparry: 0.12, spamAt: 3, every: 610, speed: 0.55, ramp: true, healBelow: 0.4, react: 0.6, reactMs: [650, 880], circle: 0.5, miss: 0.04, capitalize: true, reroll: 1400, spamCounter: 0.92, stun: 0.55, read: 0.9, heal: 0.8, dodge: 0.32, bail: 0.6, feintRead: 0.85, fizzlePunish: 0.5, feint: 0.18, healPunish: true, drop: 0.33, utility: 0.26, smart: 1, combos: ALL_COMBOS, comboRate: 0.22, comboCounter: 0.75, habit: 'mirror', habitStrength: 0.35 },
   // The finale: the whole kit, used on purpose, no mistakes. A step above Lich in every number.
-  ascendant: { setupDelay: 150, parry: 0.5, parrySig: 0.55, parryAim: 0.53, reparry: 0.15, spamAt: 3, every: 500, speed: 0.53, ramp: true, healBelow: 0.4, react: 0.66, reactMs: [580, 780], circle: 0.6, miss: 0, capitalize: true, reroll: 1200, spamCounter: 0.95, stun: 0.6, read: 1, heal: 0.88, dodge: 0.38, bail: 0.7, feintRead: 1, fizzlePunish: 0.6, feint: 0.2, healPunish: true, drop: 0.38, utility: 0.3, smart: 1, combos: ALL_COMBOS, comboRate: 0.3, comboCounter: 1, habit: 'exam', examOf: ['setup', 'counter', 'interrupter', 'punisher', 'mirror', 'mirror'], habitStrength: 0.3 },
+  ascendant: { superPct: 0.35, setupDelay: 150, parry: 0.5, parrySig: 0.55, parryAim: 0.53, reparry: 0.15, spamAt: 3, every: 500, speed: 0.53, ramp: true, healBelow: 0.4, react: 0.66, reactMs: [580, 780], circle: 0.6, miss: 0, capitalize: true, reroll: 1200, spamCounter: 0.95, stun: 0.6, read: 1, heal: 0.88, dodge: 0.38, bail: 0.7, feintRead: 1, fizzlePunish: 0.6, feint: 0.2, healPunish: true, drop: 0.38, utility: 0.3, smart: 1, combos: ALL_COMBOS, comboRate: 0.3, comboCounter: 1, habit: 'exam', examOf: ['setup', 'counter', 'interrupter', 'punisher', 'mirror', 'mirror'], habitStrength: 0.3 },
 }
 /** The practice ladder, in order. */
 export const LADDER: { id: Difficulty; name: string }[] = [
@@ -377,6 +382,7 @@ type EnemyCast = ReturnType<typeof spellOf> & {
   start: number
   ends: number
   counter?: boolean
+  pulled?: number // a dummy's super: how long it pulls back (ms) before the push
   dodgeRolled?: boolean
   vs?: string // a counter: the charge of yours it's aimed at
   bailAt?: number // a counter whose target you dropped: when it decides whether to drop it too
@@ -409,7 +415,7 @@ export class PracticeArena implements Arena {
   private lastEl = ''
   private knockedSeen = 0
   private lastHeal = -Infinity
-  private playerCharge: { el: string; since: number; rollAt: number; rolls?: number; aegisRolled?: boolean; blindRolled?: boolean; drawRolled?: boolean; countered?: boolean } | null = null
+  private playerCharge: { el: string; since: number; rollAt: number; rolls?: number; aegisRolled?: boolean; blindRolled?: boolean; drawRolled?: boolean; countered?: boolean; pulled?: boolean } | null = null
   private followBig = false // its Shroud just landed: the next spell leans big (you can't see it coming)
   private waitedArmor = 0 // when it last held back to let your armor drain (insane)
   private reactAt: number | null = null // when it will start a counter against your charge
@@ -595,6 +601,7 @@ export class PracticeArena implements Arena {
       phase,
       drawn: e.drawMs ? Math.max(0, Math.min(1, (t - e.chargeMs) / e.drawMs)) : 1,
       progress: Math.min(1, t / (e.ends - e.start)),
+      pull: e.pulled && now > e.ends - e.pulled ? Math.min(1, (now - (e.ends - e.pulled)) / SUPER_PULL_MS) : undefined, // a super's pull back
     }
   }
 
@@ -761,11 +768,18 @@ export class PracticeArena implements Arena {
   parry() {
     if (this.running) this.combat.parry('player', performance.now())
   }
-  push() {
+  /** Your super's pull back: you stand still with the element in hand. It rolls a counter again, at better odds. */
+  pull() {
+    const pc = this.playerCharge
+    if (!this.running || !pc || pc.pulled) return
+    pc.pulled = true
+    pc.rollAt = performance.now()
+  }
+  push(heldMs = 0) {
     const now = performance.now()
     const v = this.combat.view(now)
     const r = v.ready.player
-    if (this.combat.push('player', now) !== 'ok') return
+    if (this.combat.push('player', now, heldMs) !== 'ok') return
     // Remember attacks as light/heavy (no ready spell = a quick interrupt). Heals and counters don't count.
     const shape = r ? r.shape : v.charge.player ? QUICK : null
     if (r?.el === 'A') this.lastPlayerHeal = now
@@ -1089,7 +1103,9 @@ export class PracticeArena implements Arena {
       // Nov 26: a later roll on the same long charge counts half (it used to get a full new chance every reroll).
       // Feints (plans/feints.md): you've been baiting its counters, so it bites less often and later.
       const wary = healing || combo ? 0 : this.feints(now) * (s.feintRead ?? 0)
-      const tried = ((lean && !healing ? Math.max(chance, lerp(chance, 0.8, lean)) : chance) * (pc.rolls ? 0.5 : 1)) / (1 + 0.35 * wary)
+      // Your super's pull back: you're holding still, the opening it waits for (smarter rungs see it more).
+      const opening = pc.pulled ? lerp(s.react, 0.75, s.smart) : 0
+      const tried = Math.max(opening, ((lean && !healing ? Math.max(chance, lerp(chance, 0.8, lean)) : chance) * (pc.rolls ? 0.5 : 1)) / (1 + 0.35 * wary))
       pc.rolls = (pc.rolls ?? 0) + 1
       this.forceJab = this.cur === 'interrupter' && drawingNow && Math.random() < lean
       if (counterable && Math.random() < tried) {
@@ -1329,6 +1345,7 @@ export class PracticeArena implements Arena {
       points: e.points.slice(0, Math.max(0, Math.ceil(drawn * e.points.length))),
       view: { aspect: 1, fit: 'contain' },
       progress: t / (e.ends - e.start),
+      pull: e.pulled && now > e.ends - e.pulled ? Math.min(1, (now - (e.ends - e.pulled)) / SUPER_PULL_MS) : undefined,
     }
   }
 
@@ -1538,11 +1555,14 @@ export class PracticeArena implements Arena {
           const sp = this.nextSpell(now, v)
           const drawMs = sp.drawMs
           const signs = signsFor(sp.el)
+          // A super: pulls back after readying (you see it gather), then throws stronger and slower.
+          const pulled = !this.baitNext && canSuper(sp.el, sp.shape) && Math.random() < (this.style.superPct ?? 0) ? SUPER_MIN_MS + Math.random() * (SUPER_PULL_MS - SUPER_MIN_MS) : 0
           this.enemy = {
             ...sp,
             drawMs,
             start: now,
-            ends: now + sp.chargeMs + drawMs + sp.readyMs,
+            ends: now + sp.chargeMs + drawMs + sp.readyMs + pulled,
+            pulled,
             signs: signs.slice(1).map((el, i) => ({ at: now + (sp.chargeMs * (i + 1)) / signs.length, el })),
             bait: this.baitNext,
           }
@@ -1589,7 +1609,7 @@ export class PracticeArena implements Arena {
           else if (this.cur === 'spammer' && e.shape === 'line') this.nextEnemyAt = now + (this.nextEnemyAt - now) * 0.3
           // The same rules as yours: draw (unless it's a quick interrupt), then push.
           if (e.shape !== QUICK) this.combat.drew('enemy', e.shape, now)
-          if (this.combat.push('enemy', now) === 'ok' && e.shape === 'veil') {
+          if (this.combat.push('enemy', now, e.pulled ?? 0) === 'ok' && e.shape === 'veil') {
             this.followBig = true
             this.nextEnemyAt = Math.min(this.nextEnemyAt, now + 300) // use the Shroud while it lasts
           }
@@ -1637,6 +1657,8 @@ export class DummyArena implements Arena {
   gapMs = DUMMY_EVERY_MS // time between casts
   pool: string[] = [] // spells it may throw, as "element:shape" (set by the page)
   parryPct = 0 // chance it parries a spell thrown at it (always on time)
+  pullPct = 0 // chance it pulls back a heavy or bigger (a super: pulls back pullMs, then throws)
+  pullMs = 0 // how long a super's pull lasts (0 = random, SUPER_MIN_MS..SUPER_PULL_MS)
   private parrySeen = new Set<number>()
   private enemy: EnemyCast | null = null
   private nextEnemyAt = 0
@@ -1667,8 +1689,8 @@ export class DummyArena implements Arena {
   uncharge() {
     this.combat.uncharge('player')
   }
-  push() {
-    this.combat.push('player', performance.now())
+  push(heldMs = 0) {
+    this.combat.push('player', performance.now(), heldMs)
   }
   parry() {
     this.combat.parry('player', performance.now())
@@ -1686,7 +1708,8 @@ export class DummyArena implements Arena {
         const [el, shape] = dummyPick(this.pool, this.combat.view(now).shroud.enemy > 0)
         const sp = dummySpell(el, shape, ((this.spellPct[`${el}:${shape}`] ?? 100) * this.castPct) / 10000)
         const signs = signsFor(el) // a combo: C, then its two letters right after, then it draws
-        this.enemy = { ...sp, start: now, ends: now + sp.chargeMs + sp.drawMs + sp.readyMs, signs: signTimes(sp, signs, now) }
+        const pulled = canSuper(el, shape) && Math.random() * 100 < this.pullPct ? this.pullMs || SUPER_MIN_MS + Math.random() * (SUPER_PULL_MS - SUPER_MIN_MS) : 0
+        this.enemy = { ...sp, start: now, ends: now + sp.chargeMs + sp.drawMs + sp.readyMs + pulled, signs: signTimes(sp, signs, now), pulled }
         this.combat.sign('enemy', signs[0], now)
       }
       const e = this.enemy
@@ -1696,7 +1719,7 @@ export class DummyArena implements Arena {
         this.enemy = null
         this.nextEnemyAt = now + this.gapMs * (1 + (Math.random() * 2 - 1) * ENEMY_JITTER)
         this.combat.drew('enemy', e.shape, now)
-        this.combat.push('enemy', now)
+        this.combat.push('enemy', now, e.pulled ?? 0)
       }
     }
     return { ...this.combat.view(now), enemyCast: this.enemyView(now), running: true }
@@ -1715,6 +1738,7 @@ export class DummyArena implements Arena {
       points: e.points.slice(0, Math.max(0, Math.ceil(drawn * e.points.length))),
       view: { aspect: 1, fit: 'contain' },
       progress: t / (e.ends - e.start),
+      pull: e.pulled && now > e.ends - e.pulled ? Math.min(1, (now - (e.ends - e.pulled)) / SUPER_PULL_MS) : undefined,
     }
   }
 }

@@ -16,7 +16,7 @@ import { markBeaten } from './account'
 import { DummyArena, LADDER, PracticeArena, beaterOf, dummyTimes, wizardCastMs, shapePoints, type Arena, type Difficulty, type Snapshot } from './battle'
 import { HAND_ICONS, HAND_WORDS } from './statusIcons'
 import { BoltLayer, Impacts, ParryRings, StatusFx, StatusRow, canActState, setLocalBoltClock, useShake } from './effects'
-import { INTERRUPT_LOCK_MS, PARRY_POWER, PARRY_WINDOW_MS, type Bolt, type Fid, type Side } from './combat'
+import { SUPER_PULL_MS, SUPER_MIN_MS, superK, INTERRUPT_LOCK_MS, canSuper, PARRY_POWER, PARRY_WINDOW_MS, type Bolt, type Fid, type Side } from './combat'
 import { TeamArena, type TeamSnapshot } from './team'
 import { HP_MAX, HP_MIN, QUICK_CHAT, TEAM_MAX } from './protocol'
 import { pencil, play, useFightSfx } from './sfx'
@@ -69,18 +69,32 @@ const UI_TICK_MS = 25 // how often the fight is advanced and redrawn
 /** The palm, measured for push detection, in 3D (the tracker's depth estimate, on x's scale): its size
  *  (three edges: wrist, index knuckle, pinky knuckle), its width (knuckle to knuckle) and its length (wrist
  *  to middle knuckle). On screen alone, turning the hand edge-on shrinks it and turning back "grows" it. */
-type PalmSample = { t: number; s: number; w: number; l: number }
+type PalmSample = { t: number; s: number; w: number; l: number; o: number }
 function palmSample(h: NormalizedLandmark[], W: number, H: number, t: number): PalmSample {
   const e = (a: number, b: number) => Math.hypot((h[a].x - h[b].x) * W, (h[a].y - h[b].y) * H, (h[a].z - h[b].z) * W)
-  return { t, s: (e(0, 5) + e(0, 17) + e(5, 17)) / 3, w: e(5, 17), l: e(0, 9) }
+  // o: how far the fingers are out (each tip vs its knuckle, from the wrist), the same at any distance.
+  const o = [[8, 5], [12, 9], [16, 13], [20, 17]].reduce((t, [tip, mcp]) => t + e(tip, 0) / Math.max(1e-6, e(mcp, 0)), 0) / 4
+  return { t, s: (e(0, 5) + e(0, 17) + e(5, 17)) / 3, w: e(5, 17), l: e(0, 9), o }
 }
+// Nov 30: opening a letter into a 5 (fast) spreads the knuckles and read as a push. A real push keeps the hand's
+// shape and only grows: the fingers' reach (o) must stay within SHAPE_STEADY across the window.
+const SHAPE_STEADY = 0.1
+const steady = (buf: PalmSample[]) => Math.max(...buf.map((x) => x.o)) / Math.min(...buf.map((x) => x.o)) <= 1 + SHAPE_STEADY
 const growth = (buf: PalmSample[], k: 's' | 'w' | 'l') => (buf.length > 1 ? buf[buf.length - 1][k] / Math.min(...buf.map((x) => x[k])) : 1)
 /** A push: the palm grew by the chosen size within PUSH_WINDOW_MS, and evenly. Coming closer grows its
  *  width and its length together; a turn mostly changes one (side to side: the width; a tilt: the length). */
 function isPush(buf: PalmSample[]) {
   const g = getPushGrowth()
   const each = 1 + (g - 1) * PUSH_EVEN
-  return growth(buf, 's') >= g && growth(buf, 'w') >= each && growth(buf, 'l') >= each
+  return growth(buf, 's') >= g && growth(buf, 'w') >= each && growth(buf, 'l') >= each && steady(buf)
+}
+/** A pull: a push backwards (the palm shrank by the same share, evenly). Starts a charge (combat.ts SUPER_PULL_MS). */
+function isPull(buf: PalmSample[]) {
+  if (buf.length < 2) return false
+  const g = getPushGrowth()
+  const each = 1 + (g - 1) * PUSH_EVEN
+  const shrink = (k: 's' | 'w' | 'l') => Math.max(...buf.map((x) => x[k])) / buf[buf.length - 1][k]
+  return shrink('s') >= g && shrink('w') >= each && shrink('l') >= each && steady(buf)
 }
 /** All four fingers out (each tip well past its knuckle, from the wrist). Push samples are only compared
  *  within one hand shape: opening a letter into a 5 spreads the knuckles and reads as the palm "growing". */
@@ -252,6 +266,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   dummy.current.castPct = team.castPct = counterTry.current ? 300 : pace.castPct
   dummy.current.gapMs = team.gapMs = pace.gapMs
   dummy.current.parryPct = team.parryPct = pace.parryPct
+  dummy.current.pullPct = team.pullPct = pace.pullPct ?? 0
+  dummy.current.pullMs = team.pullMs = pace.pullMs ?? 0
   dummy.current.spellPct = team.spellPct = pace.spellPct
   const setPace = (p: Pace) => {
     if (!tut) saveDummyPace(p)
@@ -334,7 +350,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   const dummyPools = useMemo((): [string[], string[]] => [dummyPool, dummyPool2], [dummyPool, dummyPool2])
   // Tutorial "Try it": the dummy throws heavy Earth for you to parry, a slow Meteor to counter, or two dummies to aim at.
   // Nothing here is saved: leaving the try puts the dummy back the way it was.
-  const tutorialTry = (kind: 'parry' | 'two' | 'counter' | null) => {
+  const tutorialTry = (kind: 'parry' | 'two' | 'counter' | 'super' | null) => {
     setTwoFoes(kind === 'two', false)
     dummy.current.pool = kind === 'parry' ? ['E:h'] : kind === 'counter' ? ['F:flame'] : dummyPool
     // Counterspell try: a slow Meteor, so there's time to sign W and draw the counter while it holds Fire.
@@ -588,6 +604,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         let signPushAt = -1e9
         let drawPushAt = -1e9
         let parryAt = -1e9
+        // Super: when the hand pulled back with a heavy or bigger ready.
+        let pullAt: number | null = null
         // Two enemies: the aim zone (the highlight while you hold a spell).
         let zone: Zone = 'left'
 
@@ -683,6 +701,9 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           // Hand shape is read in true proportions, the same on any camera shape (see trueShape()).
           // Drawing on screen and stroke points keep the real frame.
           const shapeLm = lm && trueShape(lm, W, H)
+          // Letters are read from the raw hand (Nov 30): smoothing made a fast sign land a few frames late, and the
+          // confidence bar plus the two-frame confirm already stop flicker. Drawing and push/pull keep the smoothed hand.
+          const letterLm = found ? trueShape(found, W, H) : shapeLm
           const view = fightRef.current
           const myCharge = shownCharge(now, view.charge.player)
           // No match running (the tower before a fight, lobbies, after a match): free drawing. Any sign puts the pen
@@ -731,7 +752,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
 
           // The letter model runs every frame: a confident L (index up, thumb out) is Lightning
           // being signed, never drawing, even if the geometry check alone would call it pointing.
-          const pred = shapeLm ? classify(rec, shapeLm, signHand) : null
+          const pred = letterLm ? classify(rec, letterLm, signHand) : null
           // Mixing a combo (fewer than 2 elements in): pointing between letters (W to L) isn't drawing.
           const mixing = myCharge === COMBO && view.mix.player.length < 2
           // The signing hand holding an element letter (or C) = pen down, open hand = pen up.
@@ -870,11 +891,11 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
             } else openHoldSince = null
             if (canSwitch && !silenced && !myReady && !((view.locked?.player ?? 0) > 0)) {
               // Not drawing: read the handshape as a letter, to charge an element.
-              letter = pred.confidence >= CHARGE_PROB ? directionLetter(pred.letter, shapeLm) : ''
-              if (letter && !passesGate(letter, shapeLm)) letter = '' // e.g. an open palm read as F
+              letter = pred.confidence >= CHARGE_PROB ? directionLetter(pred.letter, letterLm) : ''
+              if (letter && !passesGate(letter, letterLm)) letter = '' // e.g. an open palm read as F
               // An open "5" is no letter. Until the letter model has a "none" class it still picks its
               // closest letter (C, H, ...), so a full open hand never charges.
-              if (letter && shapeLm && isOpen(shapeLm, false)) letter = ''
+              if (letter && letterLm && isOpen(letterLm, false)) letter = ''
               let el = elementOfSign(letter)
               if (release) {
                 if (el === release.el) release.since = null
@@ -1035,6 +1056,15 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           // progress, so drawing never throws by accident. The fight decides what it throws, if anything.
           // Two hands: holding the letter already puts the pen down, so a push still counts while the line is
           // only a dot (the dot is thrown away). That's the quick interrupt: sign, then push before you draw.
+          // Super: pull back, hold, then push. It scales with the hold (combat.ts superK); under SUPER_MIN_MS, a plain throw.
+          // Getting hit doesn't stop it: the time itself is the cost.
+          if (!myReady || !canSuper(myReady.el, myReady.shape)) pullAt = null
+          else if (pullAt === null && !committed && isPull(sizes)) {
+            pullAt = now
+            arena.current.pull?.() // online: the server times it and shows your opponent
+          }
+          const held = pullAt !== null ? now - pullAt : 0
+          const charged = superK(held) >= 1
           if (!parried && myReady && sizes.length > 1 && !committed) {
             if (isPush(sizes)) {
               dropDot()
@@ -1044,7 +1074,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
                 zone = z0
                 arena.current.aim?.(zoneTarget(z0, myReady?.el ?? myCharge, myReady?.shape ?? QUICK))
               }
-              arena.current.push()
+              arena.current.push(held)
+              pullAt = null
               if (myCharge) release = { el: myCharge, since: null, thrown: now }
               predicted.current = null
               holdLetter = null
@@ -1061,10 +1092,19 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
               ctx.shadowColor = chargeInfo(myReady.el).color
               ctx.shadowBlur = 40
               ctx.beginPath()
-              ctx.arc(cx, cy, 0.08 * W, 0, 2 * Math.PI)
+              ctx.arc(cx, cy, (charged ? 0.12 : 0.08) * W, 0, 2 * Math.PI)
               ctx.fill()
               ctx.shadowBlur = 0
               ctx.globalAlpha = 1
+              // Charging: a ring fills around the glow; full = charged.
+              if (pullAt !== null) {
+                const k = Math.min(1, (now - pullAt) / SUPER_PULL_MS)
+                ctx.lineWidth = Math.max(4, 0.012 * W)
+                ctx.strokeStyle = charged ? '#fff' : superK(held) ? chargeInfo(myReady.el).color : 'rgba(255,255,255,0.35)' // faint until it counts
+                ctx.beginPath()
+                ctx.arc(cx, cy, 0.13 * W, -Math.PI / 2, -Math.PI / 2 + k * 2 * Math.PI)
+                ctx.stroke()
+              }
               // "PUSH" in the glow: where you're looking, instead of a line of text up top. The canvas is
               // mirrored on screen, so flip the text back.
               ctx.save()
@@ -1758,6 +1798,8 @@ const ZOOM_MAX = 2.5
 const ZOOM_FILL = 0.75 // a zoomed drawing fills this much of the visible area
 /** fit (Nov 28, the phone teammate panel): show the whole drawing, scaled to fill the box, however wide or short
  *  the box is (never cropped), whatever the Drawing zoom setting. */
+/** Super tell: sparks streaming into the opponent's drawing from all around (angle, start delay). */
+const GATHER_SPARKS = Array.from({ length: 12 }, (_, i) => ({ a: (i * 360) / 12 + (i % 2) * 9, d: ((i * 7) % 5) * 0.11 }))
 function EnemyCanvas({ cast, zoom = false, fit = false }: { cast: Snapshot['enemyCast']; zoom?: boolean; fit?: boolean }) {
   const fw = FRAME_H * (cast?.view.aspect ?? 16 / 9)
   const pts = cast?.points ?? []
@@ -1783,13 +1825,20 @@ function EnemyCanvas({ cast, zoom = false, fit = false }: { cast: Snapshot['enem
     if (k > 1.05) transform = `translate(${(fw / 2 - k * (x0 + x1) / 2).toFixed(1)}px, ${(FRAME_H / 2 - k * (y0 + y1) / 2).toFixed(1)}px) scale(${k.toFixed(3)})`
   }
   return (
-    <div ref={box} className={`enemy-canvas ${cast?.phase === 'ready' ? 'ready' : ''}`} style={{ color: cast?.color ?? 'var(--sub)' }}>
+    <div ref={box} className={`enemy-canvas ${cast?.phase === 'ready' ? 'ready' : ''} ${cast?.pull !== undefined ? 'pulling' : ''}`} style={{ color: cast?.color ?? 'var(--sub)', '--pull': cast?.pull ?? 0 } as React.CSSProperties}>
       <svg viewBox={`0 0 ${fw.toFixed(1)} ${FRAME_H}`} preserveAspectRatio={`xMidYMid ${meet ? 'meet' : 'slice'}`}>
         <g className="enemy-zoom" style={{ transform }}>
           {d && <path d={d} className="enemy-ink" />}
           {d && <path d={d} className="enemy-stroke" />}
         </g>
       </svg>
+      {cast?.pull !== undefined && (
+        <div className="gather" aria-hidden>
+          {GATHER_SPARKS.map((s, i) => (
+            <i key={i} style={{ '--a': `${s.a}deg`, '--d': `${s.d}s` } as React.CSSProperties} />
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -2273,6 +2322,11 @@ const DummyMenu = memo(function DummyMenu(props: { twoFoes: boolean; setTwoFoes:
           </StepRow>
           <StepRow label="Rest" value={pace.gapMs} min={GAP_MS.min} max={GAP_MS.max} step={250} show={gap(pace.gapMs)} lo="Relentless" hi="Relaxed" onChange={(v) => setPace({ ...pace, gapMs: v })} />
           <StepRow label="Parry chance" value={pace.parryPct} min={0} max={100} step={5} show={`${pace.parryPct}%`} lo="Never" hi="Always" onChange={(v) => setPace({ ...pace, parryPct: v })} />
+          <StepRow label="Supers" value={pace.pullPct ?? 0} min={0} max={100} step={5} show={`${pace.pullPct ?? 0}%`} lo="Never" hi="Always" onChange={(v) => setPace({ ...pace, pullPct: v })} />
+          {(pace.pullPct ?? 0) > 0 && (
+            // Super hold: Random (the far left) or a fixed hold for every super, to drill one speed.
+            <StepRow label="Super hold" value={pace.pullMs || SUPER_MIN_MS - 50} min={SUPER_MIN_MS - 50} max={SUPER_PULL_MS} step={50} show={pace.pullMs ? `${pace.pullMs / 1000} s` : 'Random'} lo="Random" hi={`${SUPER_PULL_MS / 1000} s`} onChange={(v) => setPace({ ...pace, pullMs: v < SUPER_MIN_MS ? 0 : v })} />
+          )}
         </div>
         <h3 className="dm-section">Help</h3>
         <div className="dm-rows slab-section">

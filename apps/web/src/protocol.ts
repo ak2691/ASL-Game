@@ -25,7 +25,8 @@ export type ClientMsg =
   | { t: 'drew'; shape: string | null } // a finished stroke, as recognized (null = not a spell shape)
   | { t: 'cleared' } // a stroke too short to count (just settling the hand)
   | { t: 'aim'; target: Fid | null } // team fights: who your next throw goes to, as you see them ('enemy', 'enemy2', 'ally'; null = default)
-  | { t: 'push' } // a push toward the camera
+  | { t: 'pull' } // a super's pull back started (the server times it)
+  | { t: 'push'; held?: number } // a push toward the camera (held: a super's pull back in ms; the server caps it by its own timing)
   | { t: 'parry' } // both hands pushed at once
   | { t: 'uncharge' } // an open hand held while charged (nothing drawn): drop the charge
   // Quick match: join or leave the queue; answer "Match found". In a party of 2, only the leader queues (2v2).
@@ -58,6 +59,7 @@ export type OppEvent =
   | { kind: 'readied'; el: string; shape: string }
   | { kind: 'cleared' }
   | { kind: 'cast' }
+  | { kind: 'pull' } // they started a super's pull back
 
 /** Quick match, as you see it: off, searching (since = server time you joined), or a match found waiting for
  *  both Accepts (ms left, who it is, whether you and they have accepted). note: why you're off (a miss, a cooldown). */

@@ -169,10 +169,21 @@ export function VolumeSlab() {
   )
 }
 
-export const SlabSection = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="slab-section">
-    <h3>{title}</h3>
-    {children}
-  </section>
-)
+/** A settings group (Nov 30): a header you tap to open or close it. Closed at first, so the menu is a short list. */
+export function SlabSection({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <section className={`slab-section ${open ? 'open' : ''}`}>
+      <h3>
+        <button className="slab-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {title}
+          <svg className="slab-caret" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      </h3>
+      {open && children}
+    </section>
+  )
+}
 

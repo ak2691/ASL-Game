@@ -168,6 +168,9 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .bolt.tier-light { --size: clamp(130px, 27vmin, 260px); }
 .bolt.tier-heavy { --size: clamp(180px, 38vmin, 380px); }
 .bolt.tier-signature { --size: clamp(220px, 42vmin, 440px); }
+/* Super (pulled back before the throw): bigger, so its slow flight reads as a charged spell */
+.bolt.tier-heavy.charged { --size: clamp(230px, 48vmin, 480px); }
+.bolt.tier-signature.charged { --size: clamp(270px, 52vmin, 540px); }
 .bolt.from-enemy .projectile { transform: scaleX(-1); }
 .bolt .spin { transform-origin: 50px 50px; animation: proj-spin 500ms linear infinite; }
 @keyframes proj-spin { to { transform: rotate(360deg); } }
@@ -209,6 +212,11 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .tier-signature .impact-name { font-size: clamp(18px, 6cqw, 44px); animation-duration: 1500ms; }
 @keyframes slam { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1.8); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.95); } }
 .impact.heal .impact-name { animation-name: heal-rise; }
+/* A super landing (Nov 30): its name and flash grow with how full the super was (--k, 1/4 to 1). */
+/* Font size, not scale: a scale on top of the name's centering transform pushed it off center. */
+.tier-heavy.super .impact-name { font-size: calc(clamp(15px, 4.5cqw, 30px) * (1.1 + 0.6 * var(--k))); }
+.tier-signature.super .impact-name { font-size: calc(clamp(18px, 6cqw, 44px) * (1.1 + 0.6 * var(--k))); }
+.impact.super .impact-flash { --peak: calc(0.4 + 0.4 * var(--k)); }
 @keyframes heal-rise { 0% { opacity: 0; transform: translate(-50%, -20%); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -120%); } }
 .impact.heal .impact-flash { background: radial-gradient(circle at 50% 100%, currentColor, transparent 65%); }
 
@@ -377,6 +385,18 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .enemy-canvas.ready .enemy-stroke { animation: enemy-ready 0.25s ease-in-out infinite alternate; }
 @keyframes enemy-ready { to { opacity: 0.55; } }
 .duel .enemy-canvas.ready { animation: none; }
+/* Super tell (pulling back): sparks of the spell's color stream into the drawing, denser and brighter as the
+   pull goes on, and the drawing glows harder. Transforms and opacity only (smooth over a running arena). */
+.gather { position: absolute; inset: 0; pointer-events: none; container-type: size; opacity: calc(0.35 + 0.65 * var(--pull)); }
+.gather i { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 8px 3px currentColor, 0 0 18px 6px currentColor; opacity: 0;
+  animation: gather 0.55s cubic-bezier(0.5, 0, 0.9, 0.6) infinite; animation-delay: var(--d); will-change: transform, opacity; }
+@keyframes gather {
+  from { transform: rotate(var(--a)) translateX(46cqmin) scale(1.3); opacity: 0; }
+  25% { opacity: 1; }
+  to { transform: rotate(var(--a)) translateX(4cqmin) scale(0.3); opacity: 0.2; }
+}
+.enemy-canvas.pulling .enemy-stroke { animation: none; opacity: 1; filter: drop-shadow(0 0 calc(12px + 18px * var(--pull)) currentColor); }
 .leave-title { font-size: 1.3rem; text-align: center; } .leave-text { margin: 0; color: var(--sub); text-align: center; }
 .home-privacy { max-width: 340px; margin: 18px 0 0; color: var(--sub); font-size: 14px; text-align: center; line-height: 1.5; }
 .home-privacy a { color: var(--main); }
@@ -432,8 +452,6 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .corner-icons { display: flex; gap: 8px; }
 html[data-theme] .home .corner-icons .icon-btn, .home .corner-icons .icon-btn { width: 46px !important; min-width: 0; height: 46px; padding: 0; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 0; }
 .home .icon-btn.on { outline: 3px solid var(--main); }
-.settings-panel { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 220px; padding: 12px 14px; border-radius: 14px; background: var(--bg); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4); color: var(--text); text-align: left; }
-.home .settings-panel button { width: auto; font-size: 0.95rem; padding: 8px; }
 
 /* Tutorial: which hand does each box */
 .tut-hand { font-size: 0.9rem; letter-spacing: 0.02em; color: var(--text, #ddd); }
@@ -990,12 +1008,10 @@ html[data-theme] .slab-choice button.on { background: #ffd24d; color: #1d1b2e; }
   .slab:has(.slab-choice) { grid-template-columns: 120px 1fr; grid-template-areas: 'label ctrl' 'hint hint'; }
   .slab-hint { padding-left: 130px; }
 }
-/* In-match menu and home Settings around the slabs. */
+/* In-match menu around the slabs. */
 .menu-card.pause-menu.dm { gap: 8px; }
-.pause-menu .pm-title, .settings-panel .pm-title { text-align: center; font-family: var(--title, inherit); font-weight: normal; font-size: 30px; color: #fffaf0;
+.pause-menu .pm-title { text-align: center; font-family: var(--title, inherit); font-weight: normal; font-size: 30px; color: #fffaf0;
   -webkit-text-stroke: 4px #1d1b2e; paint-order: stroke fill; }
-.home .settings-panel { width: min(400px, calc(100vw - 24px)); gap: 6px; padding: 12px; background: var(--panel, #2b2840); border: 4px solid #1d1b2e; border-radius: 18px;
-  box-shadow: 0 6px 0 #1d1b2e; }
 @media (min-width: 900px) { .menu-card.pause-menu.dm { max-width: 540px; } }
 /* Dummy settings: same section headers as the slab menus; the light/heavy times sit under the cast time slider. */
 html[data-theme] .dm .dm-section { margin: 10px 0 2px; padding-left: 10px; border-left: 5px solid #ffd24d; font-family: var(--title, inherit); font-weight: normal;
@@ -1027,6 +1043,15 @@ html[data-theme] .book-card .tut-body > .row { background: #f3e2b8; }
 .book-chips span { border-radius: 6px; padding: 4px 10px; box-shadow: 0 3px 0 #1d1b2e; }
 .slab-ends small { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 700; }
 .slab-section h3, html[data-theme] .dm .dm-section { text-transform: none; letter-spacing: 0.03em; font-size: 18px; }
+/* Settings groups open and close (Nov 30): the whole header is the button (44px tall), a caret turns when open. */
+.slab-section h3 { margin: 4px 0 0; padding-left: 0; border-left: none; }
+html[data-theme] .slab-section .slab-head, .slab-section .slab-head { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; margin: 0;
+  padding: 6px 12px 6px 12px; font: inherit; color: inherit; text-align: left; background: #24213a; border: 3px solid #1d1b2e; border-left: 6px solid #ffd24d;
+  border-radius: 10px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); transform: none; cursor: pointer; }
+.slab-caret { width: 22px; height: 22px; flex: none; transition: transform 0.15s; }
+.slab-section.open .slab-caret { transform: rotate(180deg); }
+/* The Settings page: the groups in one column, as wide as the in-match menu. */
+.settings-page .settings-list { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 540px; margin: 0 auto; }
 .book-sign-cap { display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 800; font-size: 13px; }
 .book-signs.wrap { max-width: 360px; gap: 10px; }
 .book-cycle-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
@@ -1267,6 +1292,10 @@ html[data-theme] .hp-bar.charged { box-shadow: 0 0 0 2px var(--charge), 0 0 6px 
 /* Status icons, then power (only weakened elements, "F42"): each only when there's something to show. */
 .duel .fighter-status { display: flex; flex-direction: column; gap: 4px; }
 .status-slot:empty, .power-grid:empty { display: none; }
+/* Opponents: the status and power rows keep their room even when empty (Nov 30), so their drawing (which starts
+   below the HUD) never shrinks or jumps when a status lands. */
+.duel-side.opp .status-slot:empty, .team-card.foe .status-slot:empty { display: block; min-height: 24px; }
+.duel-side.opp .power-grid:empty, .team-card.foe .power-grid:empty { display: grid; min-height: 24px; }
 .status-slot > .status-row { flex-wrap: wrap; justify-content: flex-start; margin-left: 0; gap: 3px; }
 .status-slot .st-icon { width: 22px; height: 22px; }
 .status-slot .st-icon svg { width: 14px; height: 14px; }
@@ -1396,19 +1425,23 @@ html[data-theme] .speed-pop-actions button { flex: 1; width: auto; min-width: 0;
    the bottom edge and a small bouncing arrow say so (scrollHint.ts sets .more-below). */
 html[data-theme] :is(.tut-body, .tutorial, .dm-body, .menu-card, .book-leaf.right, .tower-wrap .tower, .lobby-screen) { scrollbar-width: none; }
 html[data-theme] :is(.tut-body, .tutorial, .dm-body, .menu-card, .book-leaf.right, .tower-wrap .tower, .lobby-screen)::-webkit-scrollbar { display: none; }
-.more-below::after { content: ''; position: sticky; bottom: 0; display: block; flex: none; align-self: stretch; height: 34px; margin-top: -34px; pointer-events: none; z-index: 3;
+/* Nov 30: the arrow and fade take no room at all: their negative margin also cancels the panel's flex gap
+   (--panel-gap, set by scrollHint.ts). They used to add one gap of height when they appeared, so the scroll jolted
+   by that much at the top and bottom as they came and went. */
+:is(.tut-body, .tutorial, .dm-body, .menu-card, .book-leaf.right, .tower-wrap .tower, .lobby-screen)::after { content: ''; position: sticky; bottom: 0; display: block; flex: none; align-self: stretch; height: 34px; margin-top: calc(-34px - var(--panel-gap, 0px)); pointer-events: none; z-index: 3;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23ffd24d' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center 60% / 22px no-repeat, linear-gradient(transparent, rgba(10, 6, 24, 0.35));
   filter: drop-shadow(0 1px 0 #1d1b2e) drop-shadow(0 0 3px rgba(0,0,0,.6)); animation: more-bob 1.2s ease-in-out infinite; }
+:is(.tut-body, .tutorial, .dm-body, .menu-card, .book-leaf.right, .tower-wrap .tower, .lobby-screen):not(.more-below)::after { display: none; }
 @keyframes more-bob { 0%, 100% { background-position: center 55%, 0 0; } 50% { background-position: center 85%, 0 0; } }
 /* The tutorial card's Back / Next row is pinned at its bottom: the arrow sits just above it. */
-.tut-body.more-below::after { bottom: var(--tut-nav-h, 58px); }
-@media (prefers-reduced-motion: reduce) { .more-below::after { animation: none; } }
+.tut-body::after { bottom: var(--tut-nav-h, 58px); }
+@media (prefers-reduced-motion: reduce) { :is(.tut-body, .tutorial, .dm-body, .menu-card, .book-leaf.right, .tower-wrap .tower, .lobby-screen)::after { animation: none; } }
 /* Parchment panels (tutorial card, Spellbook page): an ink arrow and a fade into the paper. */
-:is(.book-card .tut-body, .book-leaf.right).more-below::after {
+:is(.book-card .tut-body, .book-leaf.right)::after {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%232a2238' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center 60% / 24px no-repeat,
     linear-gradient(rgba(243, 226, 184, 0), #f3e2b8 75%);
   filter: none; }
-.tut-body.more-below::after { bottom: 60px; }
+.tut-body::after { bottom: 60px; }
 
 /* HUD scales with the window (Nov 26): phone sizes are the minimum (unchanged on phones); bigger screens grow
    it with the shorter side of the window (vmin), about 1.5x a phone's at 900 px tall, up to a cap. */
@@ -1430,16 +1463,17 @@ html[data-theme] .duel .team-card .hp-bar { height: clamp(26px, 4vmin, 44px); }
 .duel .power-grid .power-shield { width: 0.8em; height: 0.8em; }
 .duel .side-hud .sub-line { font-size: clamp(13px, 2vmin, 24px); }
 /* More above (the Tower opens at floor 1, its bottom): the same arrow, pointing up, pinned to the top edge. */
-.more-above::before { content: ''; position: sticky; top: 0; display: block; flex: none; align-self: stretch; height: 34px; margin-bottom: -34px; pointer-events: none; z-index: 3;
+:is(.tut-body, .tutorial, .dm-body, .menu-card, .book-leaf.right, .tower-wrap .tower)::before { content: ''; position: sticky; top: 0; display: block; flex: none; align-self: stretch; height: 34px; margin-bottom: calc(-34px - var(--panel-gap, 0px)); pointer-events: none; z-index: 3;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 15l6-6 6 6' fill='none' stroke='%23ffd24d' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center 40% / 22px no-repeat, linear-gradient(rgba(10, 6, 24, 0.35), transparent);
   filter: drop-shadow(0 1px 0 #1d1b2e) drop-shadow(0 0 3px rgba(0,0,0,.6)); animation: more-bob-up 1.2s ease-in-out infinite; }
+:is(.tut-body, .tutorial, .dm-body, .menu-card, .book-leaf.right, .tower-wrap .tower):not(.more-above)::before { display: none; }
 @keyframes more-bob-up { 0%, 100% { background-position: center 45%, 0 0; } 50% { background-position: center 15%, 0 0; } }
-:is(.book-card .tut-body, .book-leaf.right).more-above::before {
+:is(.book-card .tut-body, .book-leaf.right)::before {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 15l6-6 6 6' fill='none' stroke='%232a2238' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center 40% / 24px no-repeat,
     linear-gradient(#f3e2b8 25%, rgba(243, 226, 184, 0)); filter: none; }
-@media (prefers-reduced-motion: reduce) { .more-above::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :is(.tut-body, .tutorial, .dm-body, .menu-card, .book-leaf.right, .tower-wrap .tower)::before { animation: none; } }
 /* The Tower list fades its own top 14px: its up arrow sits below that, a little bigger. */
-.tower.more-above::before { height: 46px; margin-bottom: -46px; background-size: 28px, auto; animation-name: more-bob-up-tower; }
+.tower-wrap .tower::before { height: 46px; margin-bottom: calc(-46px - var(--panel-gap, 0px)); background-size: 28px, auto; animation-name: more-bob-up-tower; }
 @keyframes more-bob-up-tower { 0%, 100% { background-position: center 75%, 0 0; } 50% { background-position: center 50%, 0 0; } }
 
 /* Duo Tower (plans/duo-tower.md): the room's mode switch, the floor picker, the last result. */

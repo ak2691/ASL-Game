@@ -24,7 +24,7 @@ export function PrivacyPage({ onHome }: { onHome: () => void }) {
         <h2>Accounts</h2>
         <ul className="info-list">
           <li>An account is optional. Guests can play everything except Ranked.</li>
-          <li>If you sign in with Google or Discord, we get your name and email from them. We never show your email to anyone.</li>
+          <li>If you sign in with Google, we get your name and email from it. We never show your email to anyone.</li>
           <li>Other players see your wizard name and your match results.</li>
           <li>We don't get or store any password. You stay signed in with a cookie that only our server can read.</li>
           <li>There's no text chat. In matches you can send preset quick chat lines, which aren't saved.</li>
