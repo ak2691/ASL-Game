@@ -1,7 +1,7 @@
 // Arenas: what the Spells page fights in. Practice = an AI enemy in the browser; online = a real
 // opponent through the server (online.ts). Both give the page the same Snapshot to draw.
 import { CHILL_HEAVY_MS, CHILL_MS, THERMAL, Combat, COUNTER_CUTOFF, POWER_STEP, FIZZLE_LOCK_MS, FLY_MS, TWILIGHT_MS, MAX_HP, PARRY_POWER, PARRY_WINDOW_MS, STATIC_CUTOFF, type CombatView, type Fid, type Side, flightOf } from './combat'
-import { BEATS, canQuick, chargeInfo, COMBOS_ON, COMBO_MIX, COMBO_SHAPE, COUNTER, QUICK, SIGNATURE, SPELL_TAGS, type SpellTag, hasTag, UNHOLY_SHAPES, ANGELIC_SHAPES, mixCounter, signsFor, spellName } from './spells'
+import { BEATS, chargeInfo, COMBOS_ON, COMBO_MIX, COMBO_SHAPE, COUNTER, QUICK, SIGNATURE, SPELL_TAGS, type SpellTag, hasTag, UNHOLY_SHAPES, ANGELIC_SHAPES, mixCounter, signsFor, spellName } from './spells'
 import { samplePath } from './shapePaths'
 import { spiralPoints } from './shapes'
 
@@ -1164,7 +1164,7 @@ export class PracticeArena implements Arena {
     }
     if (this.forceJab && !healing && !vsCombo && !mistake) shape = 'jab' // interrupter: a quick interrupt, mid-drawing
     this.forceJab = false
-    if (!canQuick(el)) shape = 'circle' // Angelic and Unholy have no quick interrupt
+    shape = 'circle' // the quick interrupt was removed (Nov 30): always the full counterspell
     const base = this.cast(el, shape, this.speed(now), hold)
     const sp = { ...base, drawMs: shape === 'circle' ? Math.max(COUNTER_DRAW_MIN_MS, healing ? base.drawMs : base.drawMs * circleSpeed) : base.drawMs, readyMs: shape === 'jab' ? 0 : COUNTER_READY_MS }
     if (abandoned) this.combat.drew('enemy', null, now)

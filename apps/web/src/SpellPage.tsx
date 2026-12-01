@@ -9,7 +9,7 @@ import { BadFrameGuard, LandmarkSmoother } from './smoothing'
 import { Spellbook } from './Spellbook'
 import { AllyViewSlab, BarSideSlab, DrawingZoomSlab, PushSlab, SignDelaySlab, SlabChoice, SlabSection, SlabSlider, VolumeSlab } from './SettingRows'
 import { loadShapeModel, pathLength, readStroke, shapeFeatures, type Pt } from './shapes'
-import { BEATS, canQuick, COMBO, COMBOS_ON, COUNTER, ELEMENTS, chargeInfo, shortCharge, shortShape, QUICK, isValidSpell, shapesFor, signsFor, COMBO_SHAPE, COMBO_MIX, spellName, isMixCounter, mixCounter, elementOfSign } from './spells'
+import { BEATS, COMBO, COMBOS_ON, COUNTER, ELEMENTS, chargeInfo, shortCharge, shortShape, QUICK, isValidSpell, shapesFor, signsFor, COMBO_SHAPE, COMBO_MIX, spellName, isMixCounter, mixCounter, elementOfSign } from './spells'
 import { Tower, chatLine } from './Ladder'
 import { PlayMenu, RatedCard } from './PlayMenu'
 import { markBeaten } from './account'
@@ -1035,7 +1035,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           // progress, so drawing never throws by accident. The fight decides what it throws, if anything.
           // Two hands: holding the letter already puts the pen down, so a push still counts while the line is
           // only a dot (the dot is thrown away). That's the quick interrupt: sign, then push before you draw.
-          if (!parried && (myReady || (myCharge && canQuick(myCharge))) && sizes.length > 1 && !committed) {
+          if (!parried && myReady && sizes.length > 1 && !committed) {
             if (isPush(sizes)) {
               dropDot()
               if (aimOnRef.current) {
@@ -1435,7 +1435,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           {camInfo && <span>camera {camInfo.width}×{camInfo.height} @ {camInfo.fps} fps</span>}
           debug cast:
           {['F', 'I', 'L', 'E', 'W', 'A', 'U', ...(COMBOS_ON ? Object.keys(COMBO_SHAPE) : [])].map((el) =>
-            [...shapesFor(el), ...(el in BEATS ? [COUNTER] : []), ...(canQuick(el) ? [QUICK] : [])].map((shape) => (
+            [...shapesFor(el), ...(el in BEATS ? [COUNTER] : [])].map((shape) => (
               <button key={el + shape} className="small" onClick={() => debugCast(el, shape)}>
                 {el} {shape}
               </button>

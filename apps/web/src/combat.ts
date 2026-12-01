@@ -1,6 +1,6 @@
 // Combat rules shared by practice mode (in the browser) and online matches (on the server).
 // No DOM, no timers: the caller passes `now` (ms). Design: Overview.md; numbers below.
-import { COMBO, COMBOS_ON, COMBO_CHARGES, COMBO_MIX, COUNTER, ELEMENTS, FORMS, MIXABLE, PUNCHES, QUICK, beats, canQuick, chargeInfo, comboOf, isMixCounter, isValidSpell, mixBeats, mixCounter, spellName } from './spells'
+import { COMBO, COMBOS_ON, COMBO_CHARGES, COMBO_MIX, COUNTER, ELEMENTS, FORMS, MIXABLE, PUNCHES, QUICK, beats, chargeInfo, comboOf, isMixCounter, isValidSpell, mixBeats, mixCounter, spellName } from './spells'
 
 export { isValidSpell }
 
@@ -708,11 +708,9 @@ export class Combat {
       return 'fizzled'
     }
     const r = this.ready[side]
-    const c = this.charge[side]
     let el: string, shape: string
     if (r) [el, shape] = [r.el, r.shape]
-    else if (c && canQuick(c.el)) [el, shape] = [c.el, QUICK] // never: canQuick is off (Nov 30)
-    else return null
+    else return null // (the quick interrupt, a push with only a charge, was removed Nov 30)
     return this.cast(side, el, shape, now)
   }
 

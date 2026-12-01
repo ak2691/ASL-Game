@@ -23,7 +23,6 @@ export const COUNTER = 'circle'
 /** The quick interrupt (charge the counter element and push, no drawing). Removed Nov 30: stopping a cast always
  *  costs a drawing now (counterspell) or a timed parry. The id stays so old code paths and replays still type-check. */
 export const QUICK = 'jab'
-export const canQuick = (_el: string) => false
 
 /** Shared attacks (same drawing for every element): light (a line) and heavy (an H). */
 export const PUNCHES = ['line', 'h']
@@ -180,7 +179,7 @@ export const isValidSpell = (el: unknown, shape: unknown): boolean => {
   if (isMixCounter(el)) return shape === COUNTER
   if (!(el in ELEMENTS)) return false
   if (shape === COUNTER) return el in BEATS
-  if (shape === QUICK) return canQuick(el)
+  if (shape === QUICK) return false // the quick interrupt was removed (Nov 30)
   return shapesFor(el).includes(shape)
 }
 
