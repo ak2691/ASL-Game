@@ -24,7 +24,7 @@ import { db, setupDatabase, startCleanup } from './db.ts'
 import { addMatchToTotals, backfillTotals, totalsOf } from './totals.ts'
 import { NEW_PLAYER, rate, type Glicko } from './glicko.ts'
 import { PLACEMENTS, RANKED_UNLOCK } from '../apps/web/src/ranks.ts'
-import { accountOf, handleAuth, sameOrigin, type Account } from './auth.ts'
+import { DELETED_NAME, accountOf, handleAuth, sameOrigin, type Account } from './auth.ts'
 import { createSocial } from './social.ts'
 
 const PORT = Number(process.env.PORT ?? 8787)
@@ -232,6 +232,12 @@ async function saveMatch(room: Room) {
   const combat = room.combat
   const count = (t: Side) => m.players.filter((p) => p.team === t).length
   try {
+    // A player who deleted their account during the match is saved like a guest (their user row is gone).
+    const ids = m.players.flatMap((p) => (p.userId ? [p.userId] : []))
+    if (ids.length) {
+      const live = new Set((await db.query('SELECT id::text AS id FROM users WHERE id = ANY($1::bigint[])', [ids])).rows.map((r) => r.id as string))
+      for (const p of m.players) if (p.userId && !live.has(p.userId)) Object.assign(p, { userId: null, name: DELETED_NAME })
+    }
     const mode = room.ranked ? 'ranked' : room.quick ? 'casual' : 'custom'
     const r = await db.query(
       `INSERT INTO matches (mode, size, started_at, ended_by, winner_team, finisher) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,

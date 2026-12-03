@@ -2,8 +2,7 @@ import { HomeButton } from './HomeCorner'
 // Privacy policy. Must match what the app and server actually do: see "Privacy" in the repo CLAUDE.md.
 // Any change to data handling updates this page and UPDATED in the same change.
 const UPDATED = 'December 3, 2026'
-// TODO: set a real contact address before launch.
-const CONTACT = 'the contact address on this page'
+const CONTACT = <a href="mailto:support@abracaduel.com">support@abracaduel.com</a>
 
 export function PrivacyPage({ onHome }: { onHome: () => void }) {
   return (
@@ -83,8 +82,9 @@ export function PrivacyPage({ onHome }: { onHome: () => void }) {
       <section className="info-card">
         <h2>Your data, your call</h2>
         <ul className="info-list">
-          <li>To see, fix or delete your account data, contact us at {CONTACT} from your sign-in email.</li>
-          <li>Deleting your account removes your profile, ratings, friends and sign-in. Past match results stay for the other players in them, with the name you used in that match.</li>
+          <li>You can delete your account any time: your profile, then Edit wizard, then Delete account.</li>
+          <li>Deleting removes your wizard, email, ratings, friends and sign-in. Past match results stay for the other players in them, shown as Deleted wizard.</li>
+          <li>To see or fix your account data, contact us at {CONTACT} from your sign-in email.</li>
         </ul>
       </section>
 

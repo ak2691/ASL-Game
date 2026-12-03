@@ -3,23 +3,23 @@
 import { useState } from 'react'
 import { HomeButton } from './HomeCorner'
 import { ProfileView } from './ProfilePage'
-import { devSignIn, saveProfile, useMe } from './account'
+import { deleteAccount, devSignIn, saveProfile, useMe } from './account'
 import { Avatar } from './Avatar'
 
 const NAME_RE = /^[A-Za-z0-9_]{3,16}$/
 
 export function AccountPage({ onHome }: { onHome: () => void }) {
   const me = useMe()
-  // The provider sent them back with an error (?signin=failed): say so once.
-  const [failed] = useState(() => {
-    const p = new URLSearchParams(location.search)
-    if (!p.has('signin')) return false
-    history.replaceState(null, '', location.pathname)
-    return true
+  // Back from the provider: ?signin=failed (say so once), or ?signin=delete (signed in again to delete).
+  const [back] = useState(() => {
+    const v = new URLSearchParams(location.search).get('signin')
+    if (v !== null) history.replaceState(null, '', location.pathname)
+    return v
   })
+  const failed = back !== null && back !== 'delete'
   const account = me?.account
   // Signed in with a name: your profile first (Edit opens the name form); opponents' names open theirs.
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(back === 'delete')
   const [viewing, setViewing] = useState<string | null>(null)
   const ready = !!account?.username
   const title = !account ? 'Sign in' : !ready ? 'Make your wizard' : viewing ? 'Profile' : editing ? 'Edit wizard' : 'Your profile'
@@ -36,6 +36,7 @@ export function AccountPage({ onHome }: { onHome: () => void }) {
       ) : !ready || editing ? (
         <>
           <WizardForm key={account.id} first={!ready} onDone={onHome} />
+          {(ready || back === 'delete') && <DeleteAccount name={account.username} open={back === 'delete'} onDone={onHome} />}
           {ready && (
             <button className="account-out profile-back" onClick={() => setEditing(false)}>
               Back to profile
@@ -126,6 +127,59 @@ function WizardForm({ first, onDone }: { first: boolean; onDone: () => void }) {
       {err && <p className="account-error">{err}</p>}
       <button className="account-save" disabled={!nameOk || busy || (!first && !changed)} onClick={save}>
         {first ? 'Start' : 'Save'}
+      </button>
+    </section>
+  )
+}
+
+/** Delete the account: type the wizard name, and (unless signed in within the last few minutes) sign in with
+ *  Google again first, which comes back here (?signin=delete). */
+function DeleteAccount({ name, open, onDone }: { name: string | null; open: boolean; onDone: () => void }) {
+  const [shown, setShown] = useState(open)
+  const [typed, setTyped] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [reauth, setReauth] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const want = name ?? 'delete'
+  if (!shown)
+    return (
+      <button className="account-out account-delete-open" onClick={() => setShown(true)}>
+        Delete account
+      </button>
+    )
+  const go = async () => {
+    setBusy(true)
+    const r = await deleteAccount(typed)
+    setBusy(false)
+    if (r === null) onDone()
+    else if (r === 'reauth') setReauth(true)
+    else setErr(r)
+  }
+  return (
+    <section className="info-card account-card account-delete">
+      <h2>Delete account</h2>
+      <p className="account-note">This removes your wizard, ratings, friends and sign-in for good. Past matches stay for the other players, shown as Deleted wizard.</p>
+      {reauth ? (
+        <>
+          <p className="account-note">To keep your account safe, sign in with Google again, then delete.</p>
+          <button className="account-save account-danger" onClick={() => location.assign('/auth/google?then=delete')}>
+            Sign in again
+          </button>
+        </>
+      ) : (
+        <>
+          <label className="account-label" htmlFor="delete-confirm">
+            Type {name ? 'your wizard name' : 'delete'} to confirm
+          </label>
+          <input id="delete-confirm" className="account-name" value={typed} placeholder={want} autoComplete="off" spellCheck={false} onChange={(e) => (setTyped(e.target.value), setErr(null))} />
+          {err && <p className="account-error">{err}</p>}
+          <button className="account-save account-danger" disabled={busy || typed.trim().toLowerCase() !== want.toLowerCase()} onClick={go}>
+            Delete forever
+          </button>
+        </>
+      )}
+      <button className="account-out" onClick={() => (setShown(false), setTyped(''), setReauth(false), setErr(null))}>
+        Cancel
       </button>
     </section>
   )

@@ -1554,6 +1554,8 @@ html[data-theme] .portrait-pick, .portrait-pick { aspect-ratio: 1; padding: 0; o
 html[data-theme] .portrait-pick.on, .portrait-pick.on { outline: 4px solid var(--main, #ffd23f); outline-offset: 1px; }
 html[data-theme] .account-save, .account-save { font-size: 24px; background: var(--main, #ffd23f); color: var(--ink, #15132e); }
 html[data-theme] .account-guest, html[data-theme] .account-out, .account-guest, .account-out { background: #5d5a8c; }
+html[data-theme] .account-danger, .account-danger { background: var(--foe, #ff5470); color: #fff; }
+.account-delete h2 { margin: 0; }
 .account-chip .chip-person { width: 26px; height: 26px; flex: none; margin-left: 4px; }
 /* Phones: the title sits in the top-left corner, so the chip is a square beside Spellbook and Settings: your
    portrait, or the person icon before you sign in (its name stays as the button's label). */

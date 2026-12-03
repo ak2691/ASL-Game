@@ -22,5 +22,9 @@
 		-Server
 	}
 
-	reverse_proxy app:8787
+	# Behind Cloudflare: the player's real IP is in CF-Connecting-IP (a client can fake X-Forwarded-For, not this,
+	# since the Lightsail firewall only lets Cloudflare in). The game's per-IP limits read the first X-Forwarded-For.
+	reverse_proxy app:8787 {
+		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+	}
 }

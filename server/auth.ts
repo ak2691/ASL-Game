@@ -24,6 +24,10 @@ const DEFAULT_PORTRAIT = 'apprentice'
 /** Portraits a player may use: the Apprentice, and each Tower wizard they've beaten. */
 const portraitOk = (p: string, beaten: string[]) => p === DEFAULT_PORTRAIT || beaten.includes(p)
 const MAX_BODY = 2048
+/** Deleting an account needs a sign-in this recent (a device left signed in can't delete it). */
+const RECENT_SIGNIN_MIN = 10
+/** What other players' match history shows instead of a deleted account's name. */
+export const DELETED_NAME = 'Deleted wizard'
 // Local testing without OAuth keys: DEV_LOGIN=1 in server/.env, and only on a localhost PUBLIC_URL.
 const DEV_LOGIN = process.env.DEV_LOGIN === '1' && /^http:\/\/localhost(:\d+)?$/.test(PUBLIC_URL)
 
@@ -150,17 +154,20 @@ async function suggestedName(userId: string) {
 type Provider = 'google' | 'discord'
 const providers = { google, discord }
 
-function startSignIn(res: ServerResponse, p: Provider) {
+function startSignIn(res: ServerResponse, p: Provider, then: string | null) {
   const state = generateState()
   const verifier = generateCodeVerifier()
   const url = p === 'google' ? google!.createAuthorizationURL(state, verifier, ['openid', 'profile', 'email']) : discord!.createAuthorizationURL(state, verifier, ['identify', 'email'])
   // The state and PKCE verifier ride in short-lived cookies; the callback must bring back the same state.
-  redirect(res, url.toString(), { 'Set-Cookie': [setCookie('oauth_state', state, 600, '/auth'), setCookie('oauth_verifier', verifier, 600, '/auth')] })
+  const c = [setCookie('oauth_state', state, 600, '/auth'), setCookie('oauth_verifier', verifier, 600, '/auth')]
+  // Signing in again to delete the account: come back to the delete form (only this one value is allowed).
+  if (then === 'delete') c.push(setCookie('oauth_then', 'delete', 600, '/auth'))
+  redirect(res, url.toString(), { 'Set-Cookie': c })
 }
 
 async function finishSignIn(req: IncomingMessage, res: ServerResponse, p: Provider, query: URLSearchParams) {
   const c = cookies(req)
-  const clear = [setCookie('oauth_state', '', 0, '/auth'), setCookie('oauth_verifier', '', 0, '/auth')]
+  const clear = [setCookie('oauth_state', '', 0, '/auth'), setCookie('oauth_verifier', '', 0, '/auth'), setCookie('oauth_then', '', 0, '/auth')]
   const code = query.get('code')
   if (!code || !c.oauth_state || query.get('state') !== c.oauth_state || !c.oauth_verifier) return redirect(res, `${PUBLIC_URL}/?signin=failed`, { 'Set-Cookie': clear })
   try {
@@ -179,7 +186,7 @@ async function finishSignIn(req: IncomingMessage, res: ServerResponse, p: Provid
       ;[id, email, name] = [me.id, me.email ?? null, me.global_name ?? me.username ?? null]
     }
     const userId = await userFor(p, id, email, name)
-    redirect(res, `${PUBLIC_URL}/`, { 'Set-Cookie': [...clear, await newSession(req, userId)] })
+    redirect(res, `${PUBLIC_URL}/${c.oauth_then === 'delete' ? '?signin=delete' : ''}`, { 'Set-Cookie': [...clear, await newSession(req, userId)] })
   } catch (err) {
     console.error(`${p} sign-in failed`, (err as Error).message)
     redirect(res, `${PUBLIC_URL}/?signin=failed`, { 'Set-Cookie': clear })
@@ -202,7 +209,7 @@ export async function handleAuth(req: IncomingMessage, res: ServerResponse, enab
     const p = m[1] as Provider
     if (!providers[p]) return json(res, 503, { error: `${p} sign-in isn't set up on this server.` }), true
     if (m[2]) await finishSignIn(req, res, p, url.searchParams)
-    else startSignIn(res, p)
+    else startSignIn(res, p, url.searchParams.get('then'))
     return true
   }
 
@@ -267,6 +274,31 @@ export async function handleAuth(req: IncomingMessage, res: ServerResponse, enab
 
   if (path === '/auth/logout-all' && method === 'POST') {
     await db.query('DELETE FROM sessions WHERE user_id = $1', [me.id])
+    json(res, 200, { ok: true }, { 'Set-Cookie': setCookie(SID, '', 0) })
+    return true
+  }
+
+  // Delete the account (plans/accounts.md): needs a sign-in in the last RECENT_SIGNIN_MIN minutes and the wizard
+  // name typed (or "delete" before a name is picked). Everything tied to the user goes (ON DELETE CASCADE in
+  // db/schema.sql); past matches stay for the other players, shown as DELETED_NAME.
+  if (path === '/api/account/delete' && method === 'POST') {
+    const body = await readJson(req)
+    const typed = String(body?.confirm ?? '').trim().toLowerCase()
+    if (typed !== (me.username ?? 'delete').toLowerCase()) return json(res, 400, { error: "That doesn't match." }), true
+    const s = await db.query(`SELECT created_at > now() - interval '${RECENT_SIGNIN_MIN} minutes' AS recent FROM sessions WHERE token_hash = $1`, [sha256(cookies(req)[SID])])
+    if (!s.rows[0]?.recent) return json(res, 403, { error: 'Sign in again first.', reauth: true }), true
+    const client = await db.connect()
+    try {
+      await client.query('BEGIN')
+      await client.query('UPDATE match_players SET name = $2 WHERE user_id = $1', [me.id, DELETED_NAME])
+      await client.query('DELETE FROM users WHERE id = $1', [me.id])
+      await client.query('COMMIT')
+    } catch (err) {
+      await client.query('ROLLBACK')
+      throw err
+    } finally {
+      client.release()
+    }
     json(res, 200, { ok: true }, { 'Set-Cookie': setCookie(SID, '', 0) })
     return true
   }

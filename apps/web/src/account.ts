@@ -114,6 +114,15 @@ export async function signOut(everywhere = false) {
   await loadMe()
 }
 
+/** Deletes the account. `confirm`: the wizard name as typed. Returns null when done, 'reauth' when a fresh
+ *  sign-in is needed first, or an error to show. */
+export async function deleteAccount(confirm: string): Promise<null | 'reauth' | string> {
+  const { ok, data } = await post('/api/account/delete', { confirm })
+  if (!ok) return data.reauth ? 'reauth' : String(data.error ?? 'Something went wrong.')
+  await loadMe()
+  return null
+}
+
 /** Local testing only (the server allows it on localhost with DEV_LOGIN=1). */
 export async function devSignIn(name: string) {
   const { ok, data } = await post('/auth/dev', { name })
