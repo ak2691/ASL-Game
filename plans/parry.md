@@ -40,3 +40,7 @@ A core game feature, not a spell. Mirror is dropped.
 | Archmage | 20% | 65% | 8% |
 | Lich | 25% | 75% | 12% |
 | Ascendant | 30% | 85% | 15% |
+
+## Online lag (Dec 2)
+Judged when you pushed, not when it arrived: the server rewinds by your measured round trip, up to 150 ms
+(combat.ts `LAG_CAP_MS`). Spells aimed at you land that much later on the server, not on screen.

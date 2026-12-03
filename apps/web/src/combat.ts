@@ -19,8 +19,15 @@ export const CHILL_MS = 4000 // an Ice light's chill (Thermal's too)
 export const CHILL_HEAVY_MS = 5000 // Nov 25: an Ice heavy's and Frozen Prison's: room to land a heavy after it
 export const PRISON_CHILL = 0.6 // Frozen Prison also chills: +60% on the next hit they take within CHILL_MS
 // Angelic buffs, Unholy curses, combos. First guesses, to tune in playtests.
-export const AEGIS_HP = 45 // Aegis: armor that soaks direct-hit damage...
-export const AEGIS_DRAIN = 4 // ...and drains this much per second. Can't be recast while any is left.
+// Aegis (Dec 3: a stored reflect; was armor that drained). It starts empty and stores the direct-hit damage you
+// take, up to AEGIS_HP (scaled by its power); once full, hits pass through. It lasts AEGIS_MS (fixed); unreleased,
+// the stored damage is lost. A push with nothing readied releases it: a burst of AEGIS_RETURN of what it stored,
+// flying like a heavy (parryable). An Unholy counterspell shatters it: the stored damage hits the holder. Under
+// Grave it stores nothing. Can't be recast while one is up.
+export const AEGIS_HP = 45
+export const AEGIS_MS = 6000
+export const AEGIS_RETURN = 0.8
+export const AEGIS_BURST = 'burst' // the released burst's shape key
 export const MIRROR_MS = 4000 // Mirror: the next direct-damage spell within this time flies back
 export const DOOM_MS = 2500 // Doom: land a cast within this time...
 export const DOOM_DMG = 30 // ...or take this
@@ -38,18 +45,19 @@ export const MAGMA: [number, number] = [45, 45] // hit, then burn over 5 s
 export const STORM = { hit: 25, pulse: 10, zap: 15, count: 5 } // 0.35 s on / 0.6 s off; a throw in a pulse fizzles and takes `zap`
 export const GLACIER_MS = 6000 // Advancing Glacier: creeps this long, then crushes...
 export const GLACIER_DMG = 100 // ...for this. A Fire counterspell (plain, Nov 30) or a Fire + Ice combo counterspell stops it.
-export const TWILIGHT_MS = 8000 // you take 50% less, they take 100% more (stacks with chill)
+export const TWILIGHT_MS = 6000 // Dec 3: was 8 s (its % now scales with power, its time doesn't). you take 50% less, they take 100% more (stacks with chill)
 export const TWILIGHT_GUARD = 0.5 // you take this much less
 export const TWILIGHT_EXPOSE = 1 // they take this much more (Nov 23 buff: was 0.5)
-// Steam (Nov 24): no luck. The next STEAM_SHOTS attacks they throw within STEAM_MS miss for sure (counted
-// on the throw: spells already flying still land). Counterspells aren't attacks and get through.
+// Steam (Dec 3): attacks they throw within STEAM_MS miss for sure until the misses add up to STEAM_SOAK damage
+// (scaled by Steam's power; each miss counts what it would have hit for). Counted on the throw: spells already
+// flying still land. Counterspells aren't attacks and get through. (Nov 24 to Dec 3: 2 attacks.)
 export const STEAM_MS = 6000
-export const STEAM_SHOTS = 2
+export const STEAM_SOAK = 30
 export const STEAM_HIT = 40
 export const THERMAL = { hit: 38, burn: 22, chill: 0.75, chillMs: 6000 } // a hit, a burn and the strongest chill (Nov 26: was +50% for 4 s)
 // Plasma (Nov 24): no stun. It knocks their charge off like Earthquake and drops every one of their
 // elements to `cap` power at most (lower ones stay where they are).
-export const PLASMA = { hit: 46, burn: 20, cap: 0.5 }
+export const PLASMA = { hit: 46, burn: 20, cap: 0.5, cutoff: 0.7 } // cap: what full power drops them to (weaker: less); cutoff: no knockdown below this
 export const SUNFIRE: [number, number] = [20, 55] // hit, then a 6 s burn that heals you what it deals
 export const GRAVE = { hit: 34, ms: 10000 } // no healing or armor from anything (Water's mend, regen, Aegis, Sunfire included); a Heal clears it but heals nothing
 // Nov 30 (plans/sequences.md gaps): Water and Angelic get payoffs.
@@ -58,13 +66,14 @@ export const SOAK = { ms: 4000, bonus: 0.5 }
 // Blessed: a Heal leaves it on whoever it heals; their next direct hit within BLESS.ms does +bonus.
 export const BLESS = { ms: 4000, bonus: 0.3 }
 export const TIDAL_HEAL = 28 // Tidal Wave heals its caster this much
+export const TIDAL_WASH_CUTOFF = 0.7 // ...and at this power washes away their buffs (Dec 3)
 export const HEAL = 42 // Angelic star: right away, and cleanses (Nov 25: was 34)
 export const REGEN = { amount: 12, ticks: 5 } // Angelic hourglass: every 0.5 s (Nov 25: was 9; the big slow heal, star is the cleanse)
 // Casting rules. The browser only reports what it recognized (a held letter, a finished shape, a
 // push); these decide what that does. Online, only the server runs them.
 /** A fizzle (failed drawing, or a readied spell that faded) locks all throws this long; the charge stays. */
 export const FIZZLE_LOCK_MS = 500
-export const READY_LIFE_MS = 3000 // a readied spell fades (and fizzles) if not thrown
+export const READY_LIFE_MS = 5000 // Dec 3: was 3 s (room for a full Lob hold) // a readied spell fades (and fizzles) if not thrown
 // Simple anti-cheat: a drawing only counts if its stroke has been arriving for this long. Stops a
 // lag switch from sending charge + drawing + push in one burst (a cast the opponent never saw).
 const MIN_DRAW_MS = 100
@@ -73,9 +82,14 @@ const MIN_DRAW_MS = 100
 // parrying it after that just ends it. A reflection flies 1.5x faster and has the light window.
 // Too early, too late or with nothing coming: a stagger (no throws and no parries for PARRY_MISS_MS).
 export const PARRY_WINDOW_MS = 100 // lights, and anything reflected
-export const PARRY_WINDOWS = { light: 100, heavy: 100, signature: 100, combo: 100 } // Nov 25: all 100 (was heavy 150, signature 200, combo 150): slower spells are easier to read
+export const PARRY_WINDOWS = { light: 100, heavy: 150, signature: 200, combo: 100 } // Dec 3: bigger spells easier to parry again; combos stay 100 (hard to draw, a parried combo is devastating). Nov 25 to Dec 3: all 100
 const REFLECT_SPEED = 1.5
 export const PARRY_MISS_MS = 1000
+// Online lag (Dec 2): a parry is judged at the moment the player pushed, not when it reached the server. The
+// server measures each player's round trip and rewinds by it, up to LAG_CAP_MS (more lag than that plays on
+// server time). Parryable spells aimed at that player land that much later on the server, so the rewound
+// parry can still catch them; the flight on screen is unchanged. Offline the lag is 0.
+export const LAG_CAP_MS = 150
 const REFLECT_POWER = [1, 0.5] // Nov 25: was [0.5, 0.35]
 /** Signature direct hits (land() uses these). */
 export const SIG_HIT: Record<string, number> = { flame: 32, cage: 24, zigzag7: 28, battlements: 38, spiral: 25 }
@@ -84,24 +98,30 @@ const COMBO_HIT: Record<string, number> = { magma: MAGMA[0], storm: STORM.hit, g
 export const PARRY_HINT_MS = 300 // a missed parry this close to a spell says Too early / Too late
 export const PARRY_POWER = 'P' // the parry's own power key (alongside the elements')
 // Power (Nov 24 balance pass, plans/balance.md): each throw of an element lowers its power. A weakened element's
-// spells do less (damage, burns, heals): -POWER_STEP per stack, down to POWER_FLOOR. A stack fades every
+// spells do less (damage, burns, heals): -POWER_STEP (30%) per throw, down to POWER_FLOOR. 30% recovers every
 // POWER_DECAY_MS. Spamming one element sinks fast; rotating 3 elements stays at full power.
-// A light adds half a stack. Counters don't lose power. A combo hits at the average of its two elements' power
-// and adds a stack to each.
+// A light takes 15%. A counterspell takes 15% (Dec 3: was 30%). A combo hits at the average of its two elements'
+// power and takes 30% from each. (Internally power loss is counted in POWER_STEP units: 1 = 30%.)
 export const POWER_STEP = 0.3
-export const POWER_FLOOR = 0.3 // Nov 24: was 0.4
+export const POWER_FLOOR = 0.25 // Dec 3: was 0.3 (Nov 24: 0.4)
 export const POWER_DECAY_MS = 10000 // Nov 24: was 8000, before that 5000 (two elements alternated recovered fully; three in rotation still do)
-const POWER_MAX_STACKS = (1 - POWER_FLOOR) / POWER_STEP // stacks that reach the floor
+const POWER_MAX_STEPS = (1 - POWER_FLOOR) / POWER_STEP // loss (in POWER_STEP units) that reaches the floor
 // Low power also shrinks effects (Nov 24): chill %, stun and silence lengths (never below STUN_MIN_MS), timed
-// effects (Twilight, fog, no-heal, Shroud), Doom and Storm damage. Lightning is the exception: below
+// effects (no-heal, Shroud), Doom and Storm damage, and the % of Twilight, Soaked and Blessed (Dec 3; their time is fixed). Lightning is the exception: below
 // STATIC_CUTOFF power its hits still land but add no static. Earthquake's knockdown and Doom's timer don't change.
 export const STATIC_CUTOFF = 0.7
 export const COUNTER_CUTOFF = 0.7 // counterspells and interrupts need this power (before the cast) to work (Nov 26)
 export const STUN_MIN_MS = 500
+// Grounded (Dec 3, Earth; replaced the Rocked plan): every Earth hit stops the target's power recovery (all elements
+// and parry) for a while. On/off, so its time scales with power. A new hit only takes over if its time is longer
+// than what's left. A full Heal cleanses it; it counts as a curse for Execute.
+export const GROUNDED_MS = { light: 1500, heavy: 3000, quake: 4000 }
+// A landed counterspell (Dec 3) drains the element(s) they were charging by this many POWER_STEPs (1 = 30%).
+export const COUNTER_DRAIN = 1
 
 // Attack damage per element: [light, heavy]. Numbers are a first guess, to tune in playtests.
 export const PUNCH: Record<string, [number, number]> = {
-  E: [10, 24], // hardest direct hits
+  E: [9, 21], // hardest direct hits + Grounded (Dec 3: was 10, 24)
   F: [7, 18], // + burn
   W: [6, 16], // + mend
   L: [5, 16], // + static
@@ -135,7 +155,7 @@ export interface Note {
   color: string
   ok: boolean
   t: number
-  super?: number // a spell that could super: how full it was (superK; 0 = a plain throw)
+  lob?: number // a spell that could be lobbed: how full the hold was (lobK; 0 = a plain throw)
 }
 
 export interface Float {
@@ -149,21 +169,19 @@ export interface Float {
 /** How long a thrown spell flies before it lands (its effects apply on landing). */
 export const FLY_MS = { light: 320, heavy: 700, signature: 850 }
 const COMBO_FLY_MS = 900
-// Super (Nov 30, starting values, untested; "charge" is the element you sign): pull the hand back with a heavy or
-// bigger attack ready, hold, then push. It scales with the hold, from SUPER_MIN_MS (k = 1/3) up to SUPER_PULL_MS
-// (k = 1, full): up to SUPER_BOOST harder (combos SUPER_COMBO_BOOST; damage and burns, never longer), up to
-// SUPER_FLY slower, up to SUPER_STACKS power stacks, parry window up to SUPER_PARRY_MS. Shorter holds: a plain
-// throw. Getting hit while pulling changes nothing; a parried super comes back at normal strength.
-export const SUPER_PULL_MS = 1000 // Nov 30: was 750
-export const SUPER_MIN_MS = 250
-/** How much of a super a hold of `heldMs` gives: 0 (none), else SUPER_MIN_MS / SUPER_PULL_MS up to 1. */
-export const superK = (heldMs: number) => (heldMs < SUPER_MIN_MS ? 0 : Math.min(1, heldMs / SUPER_PULL_MS))
-export const SUPER_BOOST = 1.5 // Nov 30: was 1.4 (the full hold went 0.75 s -> 1 s)
-export const SUPER_COMBO_BOOST = 1.25 // combos hit far harder already (Nov 30: was 1.2)
-export const SUPER_FLY = 2 // Nov 30: was 1.5
-export const SUPER_STACKS = 2
+// Lob (Dec 3, replaced Super; "charge" is the element you sign): pull the hand back with a heavy or bigger attack
+// ready, hold, then push. A timing tool, not a power move: no extra damage and a normal power cost. It scales with
+// the hold, from LOB_MIN_MS (k = 1/4) up to LOB_PULL_MS (k = 1, full): flight x (1 + hold in s), so up to LOB_FLY
+// slower, and a parry window up to LOB_PARRY_MS wider (+50 ms at the shortest hold). Shorter holds: a plain throw.
+// Getting hit while pulling changes nothing; a parried Lob comes back at normal speed and window.
+export const LOB_PULL_MS = 2000
+export const LOB_MIN_MS = 500
+/** How much of a Lob a hold of `heldMs` gives: 0 (none), else LOB_MIN_MS / LOB_PULL_MS up to 1. */
+export const lobK = (heldMs: number) => (heldMs < LOB_MIN_MS ? 0 : Math.min(1, heldMs / LOB_PULL_MS))
+export const LOB_FLY = 3
+export const LOB_PARRY_MS = 200 // the parry window's extra at a full hold (scales with k: +50 ms at k = 1/4)
 /** Attacks only, heavy and up: no lights, counterspells, Angelic (heals, Regen, Aegis), Shroud, Twilight (no damage) or Glacier. */
-export const canSuper = (el: string, shape: string) =>
+export const canLob = (el: string, shape: string) =>
   !!shape && shape !== 'line' && shape !== QUICK && shape !== COUNTER && shape !== 'veil' && el !== 'glacier' && el !== 'A' && el !== 'twilight'
 /** Counters are already hard to land, so they fly faster: the counterspell 2×, the quick interrupt 3×. */
 const flyMs = (shape: string, tier: keyof typeof FLY_MS, el: string) => (shape === COUNTER ? 240 : shape === QUICK ? 160 : el in COMBO_CHARGES ? COMBO_FLY_MS : FLY_MS[tier])
@@ -175,11 +193,10 @@ export function flightOf(el: string, shape: string) {
   return flyMs(shape, tier, el)
 }
 /** How long before impact a parry catches this spell. */
-export const SUPER_PARRY_MS = 200 // Nov 30: a charged spell's parry window (slow spells are hard to time, more so among others)
-export const parryMs = (b: Pick<Bolt, 'tier' | 'el' | 'reflected'> & { superK?: number }) => {
+export const parryMs = (b: Pick<Bolt, 'tier' | 'el' | 'reflected'> & { lobK?: number }) => {
   if (b.reflected) return PARRY_WINDOW_MS
   const base = b.el in COMBO_CHARGES ? PARRY_WINDOWS.combo : PARRY_WINDOWS[b.tier]
-  return b.superK ? Math.round(base + (SUPER_PARRY_MS - base) * b.superK) : base
+  return b.lobK ? Math.round(base + LOB_PARRY_MS * b.lobK) : base
 }
 
 /** A thrown spell, for the cast animation (its name flies from the caster to the target). */
@@ -200,8 +217,8 @@ export interface Bolt {
   parried?: boolean // sent back (or ended) by a parry before it landed
   reflected?: boolean // this bolt is a parry's reflection (not a fresh throw)
   power?: number // share of its damage (1, or less once reflected or weakened)
-  charged?: boolean // a super (pulled back before the throw): stronger and slower
-  superK?: number // how much of a super (see superK)
+  charged?: boolean // a Lob (pulled back before the throw): slower, wider parry window
+  lobK?: number // how much of a Lob (see lobK)
   parryMs?: number // its parry window (ms before impact)
   t: number
 }
@@ -219,6 +236,7 @@ interface Ticking {
 interface Static {
   dmg?: number // Storm: damage each pulse
   zap?: number // Storm: damage when a throw fizzles in a pulse
+  soft?: boolean // Storm under STATIC_CUTOFF power (Dec 3): pulses still hurt, but throws don't fizzle
   hits?: number // pulses that already did damage
   by?: Fid
   start: number
@@ -250,16 +268,19 @@ export interface CombatView {
   staggered: Record<Fid, number> // ms left of a missed parry's stagger (no parrying)
   locked: Record<Fid, number> // ms left of an interrupt or whiff lockout (no signing, drawing or throwing)
   recover: Record<Fid, number> // ms left of a missed parry's recovery (no throws); a landed parry has none
-  shield: Record<Fid, number> // Aegis armor left (0 = none)
+  shield: Record<Fid, number> // Aegis: damage it can still store (0 = none or full)
+  aegisStored: Record<Fid, number> // Aegis: damage stored so far
+  aegisMs: Record<Fid, number> // Aegis: ms left before it fades
   mirror: Record<Fid, number> // ms of Mirror left
   doom: Record<Fid, number> // ms until Doom hits (0 = none)
   shroud: Record<Fid, number> // ms of Shroud left (the other side can't see your charge or drawing)
   guard: Record<Fid, number> // ms of Twilight's guard left (takes less damage)
   exposed: Record<Fid, number> // ms of Twilight's curse left (takes more damage)
   soaked: Record<Fid, number> // ms of Soaked left (next Lightning hit does more)
+  grounded: Record<Fid, number> // ms of Grounded left (no power recovery)
   blessed: Record<Fid, number> // ms of Blessed left (their next direct hit does more)
   fog: Record<Fid, number> // ms of Steam left (0 once its misses are used up)
-  fogShots: Record<Fid, number> // attacks Steam will still make miss
+  fogShots: Record<Fid, number> // damage Steam's fog will still make miss
   noHeal: Record<Fid, number> // ms of Grave left (can't heal)
   power: Record<Fid, Record<string, number>> // weakened elements only: their power now, in % (POWER_FLOOR..99)
   glacier: Record<Fid, number> // ms until an Advancing Glacier reaches them (0 = none)
@@ -316,7 +337,8 @@ export class Combat {
   private chill: Record<Fid, { pct: number; until: number } | null> = {}
   private knocked: Record<Fid, number> = {}
   private dealt: Record<Fid, number> = {}
-  private shield: Record<Fid, { hp: number; at: number } | null> = {} // armor as of `at` (it drains)
+  private shield: Record<Fid, { cap: number; stored: number; until: number } | null> = {} // Aegis (see AEGIS_HP)
+  private landBurst: number | null = null // the Aegis burst landing right now: its damage
   private mirrorUntil: Record<Fid, number> = {}
   private doomAt: Record<Fid, number> = {}
   private doomBy: Record<Fid, Fid> = {}
@@ -324,7 +346,11 @@ export class Combat {
   private guardUntil: Record<Fid, number> = {}
   private exposedUntil: Record<Fid, number> = {}
   private soakedUntil: Record<Fid, number> = {}
+  private groundedUntil: Record<Fid, number> = {} // power recovery stopped until then (see lossOf)
   private blessedUntil: Record<Fid, number> = {}
+  // Dec 3: the power of the spell that left each bonus (Twilight's guard/expose, Soaked, Blessed): the % scales, the time doesn't.
+  private fxPower: Record<string, number> = {}
+  private fxp = (k: string, side: Fid) => this.fxPower[`${k}:${side}`] ?? 1
   private landEl: string | null = null // the element of the spell landing right now (Soaked checks for Lightning)
   private fogUntil: Record<Fid, number> = {}
   private fogShots: Record<Fid, number> = {}
@@ -332,8 +358,9 @@ export class Combat {
   private aimAt: Record<Fid, Fid | null> = {} // who each fighter aims at (null = default target)
   private lastHitBy: Record<Fid, Fid | null> = {} // the last enemy that hit them (default target)
   private ticking: Ticking[] = []
-  private flying: { caster: Fid; target: Fid; el: string; shape: string; landAt: number; bolt: Bolt; power?: number; castPower?: number; reflects?: number; miss?: boolean; weak?: boolean }[] = []
+  private flying: { caster: Fid; target: Fid; el: string; shape: string; landAt: number; bolt: Bolt; power?: number; castPower?: number; reflects?: number; miss?: boolean; weak?: boolean; burst?: number }[] = []
   private staggeredUntil: Record<Fid, number> = {} // a missed parry: no parrying again until then
+  private lag: Record<Fid, number> = {} // online: each player's round trip, capped (see LAG_CAP_MS)
   private lastParryable: Record<Fid, { at: number }> = {} // the last parryable spell that landed on each side (a late parry)
   private pendingWeak = false // the counterspell / interrupt landing right now was cast under COUNTER_CUTOFF power
   private pendingMiss = false // the spell landing right now was thrown from Steam's fog: it misses
@@ -378,6 +405,7 @@ export class Combat {
       this.guardUntil[f.id] = 0
       this.exposedUntil[f.id] = 0
       this.soakedUntil[f.id] = 0
+      this.groundedUntil[f.id] = 0
       this.blessedUntil[f.id] = 0
       this.fogUntil[f.id] = 0
       this.fogShots[f.id] = 0
@@ -389,15 +417,30 @@ export class Combat {
     }
   }
 
-  /** Power-loss stacks on `side`'s element right now (they fade over time). */
+  /** Power lost on `side`'s element right now, in POWER_STEP units (it recovers over time). */
   private lossOf(side: Fid, el: string, now: number) {
     const w = this.loss[side][el]
-    return w ? Math.max(0, w.n - (now - w.at) / POWER_DECAY_MS) : 0
+    return w ? Math.max(0, w.n - Math.max(0, now - Math.max(w.at, this.groundedUntil[side] ?? 0)) / POWER_DECAY_MS) : 0
+  }
+  /** Writes down every loss as it stands now, so a change to Grounded only affects what comes after. */
+  private rebaseLoss(side: Fid, now: number) {
+    for (const e of Object.keys(this.loss[side])) this.loss[side][e] = { n: this.lossOf(side, e, now), at: now }
+  }
+  /** Grounded for `ms` (already scaled): only if that's longer than what's left. */
+  private ground(side: Fid, ms: number, color: string, now: number) {
+    if (now + ms <= (this.groundedUntil[side] ?? 0)) return
+    this.rebaseLoss(side, now)
+    this.groundedUntil[side] = now + ms
+    this.float(side, 'Grounded', color, now)
+  }
+  /** Lowers `side`'s power on each of `els` by `steps` POWER_STEPs (down to the floor). */
+  private drain(side: Fid, els: string[], steps: number, now: number) {
+    for (const e of els) this.loss[side][e] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(side, e, now) + steps), at: now }
   }
   /** When each weakened element is back to full power (for the server: unlike the power, these hold still between casts). */
   powerEnds(now: number): Record<Fid, Record<string, number>> {
-    const end = (w: { n: number; at: number }) => w.at + w.n * POWER_DECAY_MS
-    return Object.fromEntries(this.ids.map((s) => [s, Object.fromEntries(Object.entries(this.loss[s]).map(([e, w]) => [e, end(w)] as const).filter(([, t]) => t > now))]))
+    const end = (s: Fid, w: { n: number; at: number }) => Math.max(w.at, this.groundedUntil[s] ?? 0) + w.n * POWER_DECAY_MS
+    return Object.fromEntries(this.ids.map((s) => [s, Object.fromEntries(Object.entries(this.loss[s]).map(([e, w]) => [e, end(s, w)] as const).filter(([, t]) => t > now))]))
   }
   /** The power `side`'s next spell of `el` would have (1 = fresh). */
   powerOf(side: Fid, el: string, now: number) {
@@ -423,7 +466,7 @@ export class Combat {
     const a = this.aimAt[id]
     // Shroud (Nov 27): on a teammate you aim at, else on yourself.
     if (shape === 'veil') return a && a !== id && this.team[a] === this.team[id] && !this.isOut(a) ? a : id
-    if (el === 'A' && shape !== COUNTER) {
+    if (el === 'A' && shape !== COUNTER && shape !== AEGIS_BURST) { // the Aegis burst flies at a foe
       if (a && this.team[a] === this.team[id] && !this.isOut(a)) return a
       const share = (x: Fid) => (this.maxHp[x] === Infinity ? 1 : this.hp[x] / this.maxHp[x])
       return this.friends(id).sort((p, q) => share(p) - share(q) || (p === id ? -1 : q === id ? 1 : 0))[0] ?? id
@@ -433,6 +476,10 @@ export class Combat {
     const last = this.lastHitBy[id]
     if (last && foes.includes(last)) return last
     return foes.sort((p, q) => this.hp[p] - this.hp[q])[0] ?? null
+  }
+  /** Online: `id`'s measured round trip (the server sets it; capped at LAG_CAP_MS). */
+  setLag(id: Fid, ms: number) {
+    this.lag[id] = Math.max(0, Math.min(LAG_CAP_MS, Math.round(ms) || 0))
   }
   /** Set who `id` aims at (null = their default target). */
   aim(id: Fid, target: Fid | null) {
@@ -448,7 +495,7 @@ export class Combat {
   }
 
   private note(side: Fid, name: string, detail: string, color: string, ok: boolean, now: number, sup?: number) {
-    this.notes.push({ id: this.nextId++, side, name, detail, color, ok, t: now, ...(sup !== undefined ? { super: sup } : {}) })
+    this.notes.push({ id: this.nextId++, side, name, detail, color, ok, t: now, ...(sup !== undefined ? { lob: sup } : {}) })
   }
 
   private float(side: Fid, text: string, color: string, now: number) {
@@ -503,23 +550,24 @@ export class Combat {
       this.chill[target] = null
     }
     if (amount > 0 && this.landEl === 'L' && this.soakedUntil[target] > now) {
-      amount = Math.round(amount * (1 + SOAK.bonus))
+      amount = Math.round(amount * (1 + SOAK.bonus * this.fxp('soak', target)))
       this.soakedUntil[target] = 0
       this.float(target, 'Conducted!', ELEMENTS.L.color, now)
     }
     const by = this.landEl ? this.by : null
     if (amount > 0 && by && this.blessedUntil[by] > now) {
-      amount = Math.round(amount * (1 + BLESS.bonus))
+      amount = Math.round(amount * (1 + BLESS.bonus * this.fxp('bless', by)))
       this.blessedUntil[by] = 0
     }
-    if (amount > 0 && this.exposedUntil[target] > now) amount = Math.round(amount * (1 + TWILIGHT_EXPOSE))
-    if (amount > 0 && this.guardUntil[target] > now) amount = Math.round(amount * (1 - TWILIGHT_GUARD))
-    const armor = this.armor(target, now)
-    if (armor > 0 && amount > 0) {
-      const soak = Math.min(Math.floor(armor), amount)
+    if (amount > 0 && this.exposedUntil[target] > now) amount = Math.round(amount * (1 + TWILIGHT_EXPOSE * this.fxp('expose', target)))
+    if (amount > 0 && this.guardUntil[target] > now) amount = Math.round(amount * (1 - TWILIGHT_GUARD * this.fxp('guard', target)))
+    const room = this.armor(target, now)
+    const sh = this.shield[target]
+    if (sh && room > 0 && amount > 0 && !(this.noHealUntil[target] > now)) {
+      const soak = Math.min(room, amount)
       amount -= soak
-      this.shield[target] = armor - soak >= 1 ? { hp: armor - soak, at: now } : null
-      this.float(target, `Blocked ${soak}`, ELEMENTS.A.color, now)
+      sh.stored += soak
+      this.float(target, `Stored ${soak}`, ELEMENTS.A.color, now)
     }
     return Math.max(0, this.changeHp(target, -amount, color, now))
   }
@@ -534,6 +582,7 @@ export class Combat {
       this.doomAt[side] > now ||
       this.exposedUntil[side] > now ||
       this.soakedUntil[side] > now ||
+      (this.groundedUntil[side] ?? 0) > now ||
       (this.fogUntil[side] > now && this.fogShots[side] > 0) ||
       this.noHealUntil[side] > now
     )
@@ -544,9 +593,10 @@ export class Combat {
     return this.cursed(side, now) ? EXECUTE.cursed : EXECUTE.base
   }
   /** Aegis armor left on `side` (it drains over time). */
+  /** How much more damage `side`'s Aegis can store (0 = none, faded or full). */
   private armor(side: Fid, now: number) {
     const sh = this.shield[side]
-    return sh ? Math.max(0, sh.hp - (AEGIS_DRAIN * (now - sh.at)) / 1000) : 0
+    return sh && sh.until > now ? Math.max(0, sh.cap - sh.stored) : 0
   }
 
   /** Chill doesn't stack: one at a time. A stronger (or equal) chill replaces it and restarts the clock;
@@ -712,6 +762,22 @@ export class Combat {
     return null
   }
 
+  /** Releases `side`'s Aegis: a burst of what it stored flies at the opponent like a heavy (parryable). */
+  private release(side: Fid, now: number): CastResult | null {
+    const sh = this.shield[side]
+    if (!sh || sh.until <= now || sh.stored < 1 || this.isSilenced(side, now)) return null
+    const target = this.targetOf(side, 'A', AEGIS_BURST)
+    if (!target) return null
+    const burst = Math.round(sh.stored * AEGIS_RETURN)
+    this.shield[side] = null
+    const color = ELEMENTS.A.color
+    this.note(side, 'Aegis released', `${burst} back`, color, true, now)
+    const bolt = this.bolt(side, target, 'Aegis burst', color, 'hit', now, 'A', AEGIS_BURST)
+    bolt.parryable = true
+    this.flying.push({ caster: side, target, el: 'A', shape: AEGIS_BURST, landAt: now + bolt.fly, bolt, burst })
+    return 'ok'
+  }
+
   /** When `side`'s current stroke started (null = not drawing). The AI reads this the way you see a drawing begin. */
   strokeSince(side: Fid): number | null {
     return this.strokeStart[side] ?? null
@@ -734,8 +800,8 @@ export class Combat {
     const r = this.ready[side]
     let el: string, shape: string
     if (r) [el, shape] = [r.el, r.shape]
-    else return null // (the quick interrupt, a push with only a charge, was removed Nov 30)
-    return this.cast(side, el, shape, now, canSuper(el, shape) ? superK(heldMs) : 0)
+    else return this.release(side, now) // nothing readied: releases an Aegis, if one holds anything
+    return this.cast(side, el, shape, now, canLob(el, shape) ? lobK(heldMs) : 0)
   }
 
   /** `caster` throws a spell (or a counterspell). */
@@ -743,7 +809,7 @@ export class Combat {
     if (this.winner || !isValidSpell(el, shape)) return 'invalid'
     if (this.isSilenced(caster, now)) return 'silenced'
     if (this.fizzledUntil[caster] > now || this.parryLockUntil[caster] > now || this.isLocked(caster, now)) return 'fizzled'
-    if (this.staticAt(caster, now) === 'on') {
+    if (this.staticAt(caster, now) === 'on' && !this.static[caster]?.soft) {
       // Lightning static: the throw fizzles. The spell and the charge are lost.
       this.bolt(caster, caster, 'Fizzled', ELEMENTS.L.color, 'fizzle', now, 'L')
       this.note(caster, 'Fizzled (static)', 'Wait for the gap', ELEMENTS.L.color, false, now)
@@ -773,7 +839,7 @@ export class Combat {
     }
     this.charge[caster] = null // throwing uses up your charge
     this.ready[caster] = null
-    this.note(caster, spellName(el, shape), FORMS[shape] ?? '', color, true, now, canSuper(el, shape) ? k : undefined)
+    this.note(caster, spellName(el, shape), FORMS[shape] ?? '', color, true, now, canLob(el, shape) ? k : undefined)
     const self = (el === 'A' && shape !== COUNTER) || shape === 'veil' // spells on yourself (Angelic, and Shroud); a Angelic counterspell flies
     const kind = shape === COUNTER || shape === QUICK ? 'counter' : self ? 'heal' : 'hit'
     const bolt = this.bolt(caster, target, spellName(el, shape), color, kind, now, el, shape)
@@ -781,35 +847,37 @@ export class Combat {
     if (el === 'glacier') bolt.fly = GLACIER_MS // it creeps across, and no parry stops it
     if (k) {
       bolt.charged = true
-      bolt.superK = k
-      bolt.fly = Math.round(bolt.fly * (1 + (SUPER_FLY - 1) * k))
+      bolt.lobK = k
+      bolt.fly = Math.round(bolt.fly * (1 + (LOB_FLY - 1) * k))
     }
     const landAt = self ? now : now + bolt.fly
     if (kind === 'hit' && el !== 'glacier') bolt.parryable = true
-    // Steam: an attack thrown from the fog misses, and uses up one of its misses.
+    // Steam: an attack thrown from the fog misses, and uses up what it would have hit for.
     const miss = kind === 'hit' && this.fogUntil[caster] > now && this.fogShots[caster] > 0
-    if (miss) this.fogShots[caster]--
     // Power: the spell is weakened by its element's power (a combo: the average of its two), then lowers it.
     let castPower = 1
     if (kind !== 'counter') {
       const els = el in COMBO_MIX ? COMBO_MIX[el] : el in ELEMENTS ? [el] : []
       if (els.length) castPower = els.reduce((t, e) => t + this.powerOf(caster, e, now), 0) / els.length
-      // Capped at the floor: 30% is the bottom, and recovery starts right away (no hidden stacks under it).
-      // Lights and Angelic (heal, regen, Aegis: one element, nothing to rotate to; Nov 25) add half a stack.
-      const step = k ? 1 + (SUPER_STACKS - 1) * k : shape === 'line' || el === 'A' ? 0.5 : 1
-      for (const e of els) this.loss[caster][e] = { n: Math.min(POWER_MAX_STACKS, this.lossOf(caster, e, now) + step), at: now }
+      // Capped at the floor: 30% is the bottom, and recovery starts right away (no hidden loss under it).
+      // Lights and Angelic (heal, regen, Aegis: one element, nothing to rotate to; Nov 25) take 15%.
+      const step = shape === 'line' || el === 'A' ? 0.5 : 1
+      for (const e of els) this.loss[caster][e] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(caster, e, now) + step), at: now }
       if (castPower < 1) bolt.power = castPower
     }
-    // Counterspells and interrupts (Nov 26) lower their element's power too (an interrupt like a light, a counterspell like
-    // a heavy; a combo counterspell both of its elements), but their stun and lock times never shrink. Instead
+    if (miss) {
+      this.fogShots[caster] = Math.max(0, this.fogShots[caster] - Math.round(this.directDamage(el, shape, target, now) * castPower))
+    }
+    // Counterspells and interrupts (Nov 26) lower their element's power too (Dec 3: a counterspell 15%, like a light,
+    // to encourage countering; a combo counterspell 15% from both of its elements), but their stun and lock times never shrink. Instead
     // they need COUNTER_CUTOFF power, judged before this cast: below it they land and do nothing. Watch their
     // power chips: drain the element that beats yours and they can't stop you for a few seconds.
     let counterPower = 1
     if (kind === 'counter') {
       const els = isMixCounter(el) ? [el[1], el[2]] : el in ELEMENTS ? [el] : []
       if (els.length) counterPower = els.reduce((t, e) => t + this.powerOf(caster, e, now), 0) / els.length
-      const step = shape === QUICK ? 0.5 : 1
-      for (const e of els) this.loss[caster][e] = { n: Math.min(POWER_MAX_STACKS, this.lossOf(caster, e, now) + step), at: now }
+      const step = 0.5 // Dec 3: was 1 (30%)
+      for (const e of els) this.loss[caster][e] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(caster, e, now) + step), at: now }
     }
     const weak = kind === 'counter' && counterPower < COUNTER_CUTOFF
     // Doom (Nov 25): only a spell at DOOM_LIFT power or more lifts it (a combo: its average power). Spamming one
@@ -822,13 +890,13 @@ export class Combat {
       } else this.float(caster, 'Too weak to lift Doom', ELEMENTS.U.color, now)
     }
     if (bolt.parryable) bolt.parryMs = parryMs(bolt)
-    this.flying.push({ caster, target, el, shape, landAt, bolt, miss, castPower, weak, power: k ? 1 + ((el in COMBO_CHARGES ? SUPER_COMBO_BOOST : SUPER_BOOST) - 1) * k : undefined })
+    this.flying.push({ caster, target, el, shape, landAt, bolt, miss, castPower, weak })
     this.update(now)
     return 'ok'
   }
 
   /** A missed parry within PARRY_HINT_MS of a spell: "Too early, " or "Too late, " ('' if not close). */
-  private parryOff(side: Fid, now: number): string {
+  private parryOff(side: Fid, now: number): string { // `now`: the moment judged (rewound for lag)
     const next = this.flying.filter((x) => x.target === side && x.caster !== side && x.bolt.parryable).sort((a, b) => a.landAt - b.landAt)[0]
     const early = next ? next.landAt - now - parryMs(next.bolt) : Infinity
     const last = this.lastParryable[side]
@@ -843,6 +911,7 @@ export class Combat {
     if (this.winner || this.isOut(side)) return null
     if (this.staggeredUntil[side] > now) return null // still staggered from a missed parry: no spamming
     this.update(now) // anything already due lands first
+    const at = now - (this.lag[side] ?? 0) // judged when they pushed (online lag, capped)
     // Committing to a parry gives up your own cast: the readied spell and the charge are gone, hit or miss.
     if (this.ready[side] || this.charge[side]) {
       const r = this.ready[side]
@@ -854,22 +923,22 @@ export class Combat {
     // Every parryable spell flying at `side` that's inside its window right now (Nov 26: two foes' spells
     // arriving together are both parried by one push). One outside its window just lands as usual.
     const caught = this.flying
-      .filter((x) => x.target === side && x.caster !== side && x.bolt.parryable && x.landAt - now <= parryMs(x.bolt))
+      .filter((x) => x.target === side && x.caster !== side && x.bolt.parryable && x.landAt >= at && x.landAt - at <= parryMs(x.bolt))
       .sort((a, b) => a.landAt - b.landAt)
     if (!caught.length) {
       this.parryLockUntil[side] = Math.max(this.parryLockUntil[side], now + PARRY_MISS_MS)
       this.staggeredUntil[side] = now + PARRY_MISS_MS
       // A miss lowers your parry's power too (Nov 25): every push counts, so spamming it costs you.
-      this.loss[side][PARRY_POWER] = { n: Math.min(POWER_MAX_STACKS, this.lossOf(side, PARRY_POWER, now) + 1), at: now }
+      this.loss[side][PARRY_POWER] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(side, PARRY_POWER, now) + 1), at: now }
       this.float(side, 'Parry missed', '#999', now)
-      this.note(side, 'Parry missed', `${this.parryOff(side, now)}staggered ${PARRY_MISS_MS / 1000} s`, '#999', false, now)
+      this.note(side, 'Parry missed', `${this.parryOff(side, at)}staggered ${PARRY_MISS_MS / 1000} s`, '#999', false, now)
       this.stats[side].parryMisses++
       return 'missed'
     }
     // Parry power (Nov 25): each landed parry lowers your parry's power like casting lowers an element's, so the next
-    // reflect goes back weaker (same step, floor and recovery as element power). One push, one stack.
+    // reflect goes back weaker (same step, floor and recovery as element power). Each push takes 30%.
     const parryPower = this.powerOf(side, PARRY_POWER, now)
-    this.loss[side][PARRY_POWER] = { n: Math.min(POWER_MAX_STACKS, this.lossOf(side, PARRY_POWER, now) + 1), at: now }
+    this.loss[side][PARRY_POWER] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(side, PARRY_POWER, now) + 1), at: now }
     let result: 'reflected' | 'ended' = 'ended'
     for (const f of caught) {
       this.flying = this.flying.filter((x) => x !== f)
@@ -892,7 +961,7 @@ export class Combat {
       back.power = power
       back.fly = Math.round(back.fly / REFLECT_SPEED)
       back.parryMs = PARRY_WINDOW_MS
-      this.flying.push({ caster: side, target: f.caster, el: f.el, shape: f.shape, landAt: now + back.fly, bolt: back, power, castPower: f.castPower, reflects: reflects + 1 })
+      this.flying.push({ caster: side, target: f.caster, el: f.el, shape: f.shape, landAt: now + back.fly, bolt: back, power, castPower: f.castPower, reflects: reflects + 1, burst: f.burst })
       this.float(side, 'Reflected!', '#ffffff', now)
       this.note(side, 'Reflected!', `${f.bolt.name} sent back at ${Math.round(power * 100)}%${parryPower < 1 ? `, ${Math.round((1 - parryPower) * 100)}% got through` : ''}`, '#ffffff', true, now)
       result = 'reflected'
@@ -903,8 +972,8 @@ export class Combat {
 
   /** Part of a parried spell gets through a weak parry: only its direct damage, at `share` of its power, lands
    *  on `side` now. No effects (burn, chill, silence, knock-off, curses...): the parry still won the exchange. */
-  private leak(f: { caster: Fid; el: string; shape: string; bolt: Bolt; power?: number; castPower?: number }, side: Fid, share: number, now: number) {
-    const dmg = this.directDamage(f.el, f.shape, side, now)
+  private leak(f: { caster: Fid; el: string; shape: string; bolt: Bolt; power?: number; castPower?: number; burst?: number }, side: Fid, share: number, now: number) {
+    const dmg = f.burst ?? this.directDamage(f.el, f.shape, side, now)
     if (dmg <= 0) return
     const b = this.bolt(f.caster, side, f.bolt.name, f.bolt.color, 'hit', now, f.el, f.shape)
     b.fly = 0
@@ -954,6 +1023,15 @@ export class Combat {
       const caught = !weak && (mixed ? !!c?.mix && mixBeats(el, c.mix) : !!c && !c.mix && beats(el, c.el))
       // Fire + Ice also shatters any Advancing Glacier the target has on its way.
       let shattered = false
+      // Dec 3: an Unholy counterspell shatters an Aegis: what it stored hits its holder.
+      const sh = this.shield[target]
+      if (!weak && shape === COUNTER && el === 'U' && sh && sh.until > now) {
+        this.shield[target] = null
+        shattered = true
+        this.float(target, 'Aegis shattered!', color, now)
+        this.note(target, 'Aegis shattered!', `took ${sh.stored}`, color, false, now)
+        if (sh.stored > 0) this.hit(target, sh.stored, color, now)
+      }
       if (!weak && (mixed ? mixBeats(el, COMBO_MIX.glacier) : el === 'F' && shape === COUNTER)) { // Nov 30: a plain Fire counterspell melts it too
         const gs = this.flying.filter((f) => f.caster === target && f.el === 'glacier')
         for (const g of gs) {
@@ -976,6 +1054,9 @@ export class Combat {
         }
         this.ticking = this.ticking.filter((t) => !(t.side === target && t.amount > 0))
         if (shape === COUNTER) {
+          // Dec 3: it hits their element, so it drains it (a combo: both of its elements).
+          const drained = c ? (c.mix ?? (c.el in COMBO_MIX ? COMBO_MIX[c.el] : c.el in ELEMENTS ? [c.el] : [])) : []
+          this.drain(target, drained, COUNTER_DRAIN, now)
           this.silence(target, COUNTER_SILENCE_MS, now, caster)
           this.float(target, 'Countered!', color, now)
           this.note(target, 'Countered!', 'stunned until their next hit', color, false, now)
@@ -1008,6 +1089,10 @@ export class Combat {
       this.stunBy[target] = null
     }
 
+    if (shape === AEGIS_BURST) {
+      this.hit(target, this.landBurst ?? 0, color, now)
+      return
+    }
     if (el === 'A') {
       // Grave (Nov 25): no healing or armor from anything while it lasts; other Angelic spells still work.
       const graved = this.noHealUntil[target] > now
@@ -1022,6 +1107,7 @@ export class Combat {
         else {
           this.changeHp(target, Math.round(HEAL * this.landScale), color, now)
           this.blessedUntil[target] = now + BLESS.ms
+          this.fxPower[`bless:${target}`] = this.landCastPower
           this.float(target, 'Blessed', color, now)
         }
         if (cleanse) {
@@ -1031,6 +1117,10 @@ export class Combat {
         this.doomAt[target] = 0
         this.exposedUntil[target] = 0
         this.soakedUntil[target] = 0
+        if ((this.groundedUntil[target] ?? 0) > now) {
+          this.rebaseLoss(target, now)
+          this.groundedUntil[target] = 0
+        }
         this.fogUntil[target] = 0
         this.fogShots[target] = 0
         this.noHealUntil[target] = 0
@@ -1038,11 +1128,11 @@ export class Combat {
       }
       else if (shape === 'hourglass') this.ticking.push({ side: target, by: caster, amount: Math.round(REGEN.amount * this.landScale), left: REGEN.ticks, next: now, color })
       else if (shape === 'aegis') {
-        // Armor doesn't stack or refresh: a new Aegis only takes once the old armor is gone. Grave blocks it.
-        if (graved) this.float(target, 'No armor (Grave)', COMBO_CHARGES.grave.color, now)
-        else if (this.armor(target, now) > 0) this.float(target, 'Armor still up', color, now)
+        // One at a time: a new Aegis only takes once the old one is gone (released, shattered or faded).
+        // Under Grave it still goes up, but stores nothing while the Grave lasts.
+        if (this.shield[target] && this.shield[target]!.until > now) this.float(target, 'Aegis still up', color, now)
         else {
-          this.shield[target] = { hp: Math.round(AEGIS_HP * this.landScale), at: now }
+          this.shield[target] = { cap: Math.round(AEGIS_HP * Math.min(1, this.landScale)), stored: 0, until: now + AEGIS_MS }
           this.float(target, 'Aegis', color, now)
         }
       } else if (shape === 'mirror') {
@@ -1096,8 +1186,10 @@ export class Combat {
       if (el === 'W') {
         this.changeHp(caster, Math.floor(dealt / 2), color, now)
         this.soakedUntil[target] = now + SOAK.ms
+        this.fxPower[`soak:${target}`] = this.landCastPower
       }
       if (el === 'I') this.chillOn(target, CHILL[p], now, p ? CHILL_HEAVY_MS : CHILL_MS)
+      if (el === 'E') this.ground(target, this.dur(p ? GROUNDED_MS.heavy : GROUNDED_MS.light), color, now)
       // Static doesn't chain: a hit while it's still running does damage but doesn't restart it.
       if (el === 'L' && this.landCastPower >= STATIC_CUTOFF && !this.staticAt(target, now)) this.static[target] = { start: now, ...PUNCH_STATIC, count: STATIC_PULSES[p] }
       return
@@ -1121,6 +1213,7 @@ export class Combat {
         break
       case 'battlements': // Earthquake: huge hit; knocks their charge off only at full Earth power (Nov 25)
         this.hit(target, SIG_HIT.battlements, color, now)
+        this.ground(target, this.dur(GROUNDED_MS.quake), color, now)
         if (this.landCastPower < 1) break
         this.charge[target] = null
         this.ready[target] = null
@@ -1131,6 +1224,14 @@ export class Combat {
       case 'spiral': // Tidal Wave: big hit, big heal
         this.hit(target, SIG_HIT.spiral, color, now)
         this.changeHp(caster, Math.round(TIDAL_HEAL * this.landScale), color, now)
+        // Dec 3: at TIDAL_WASH_CUTOFF power it also washes away their buffs: Blessed, Regen, Twilight's guard (not Aegis).
+        if (this.landCastPower >= TIDAL_WASH_CUTOFF) {
+          const had = this.blessedUntil[target] > now || this.guardUntil[target] > now || this.ticking.some((t) => t.side === target && t.amount > 0)
+          this.blessedUntil[target] = 0
+          this.guardUntil[target] = 0
+          this.ticking = this.ticking.filter((t) => !(t.side === target && t.amount > 0))
+          if (had) this.float(target, 'Washed away!', color, now)
+        }
         break
     }
   }
@@ -1144,22 +1245,25 @@ export class Combat {
         break
       case 'storm': // 5 s of damaging static; a throw in a pulse fizzles and gets zapped
         this.hit(target, STORM.hit, color, now)
-        this.static[target] = { start: now, on: 350, off: 600, count: STORM.count, dmg: Math.round(STORM.pulse * this.landScale), zap: Math.round(STORM.zap * this.landScale), hits: 0, by: caster }
+        this.static[target] = { start: now, on: 350, off: 600, count: STORM.count, dmg: Math.round(STORM.pulse * this.landScale), zap: Math.round(STORM.zap * this.landScale), hits: 0, by: caster, soft: this.landCastPower < STATIC_CUTOFF }
         this.float(target, 'Storm!', color, now)
         break
       case 'glacier': // it took GLACIER_MS to get here
         this.hit(target, GLACIER_DMG, color, now)
         break
       case 'twilight': // you take less, they take more
-        this.guardUntil[caster] = now + this.dur(TWILIGHT_MS)
-        this.exposedUntil[target] = now + this.dur(TWILIGHT_MS)
+        // Dec 3: full length at any power; the guard and expose % scale instead.
+        this.guardUntil[caster] = now + TWILIGHT_MS
+        this.exposedUntil[target] = now + TWILIGHT_MS
+        this.fxPower[`guard:${caster}`] = this.landCastPower
+        this.fxPower[`expose:${target}`] = this.landCastPower
         this.float(target, 'Exposed!', color, now)
         this.float(caster, 'Guarded', color, now)
         break
-      case 'steam': // fog: their next STEAM_SHOTS attacks miss
+      case 'steam': // fog: their attacks miss until the misses add up to STEAM_SOAK
         this.hit(target, STEAM_HIT, color, now)
-        this.fogUntil[target] = now + this.dur(STEAM_MS)
-        this.fogShots[target] = STEAM_SHOTS
+        this.fogUntil[target] = now + STEAM_MS // Dec 3: fixed time; the soak amount scales
+        this.fogShots[target] = Math.round(STEAM_SOAK * this.landScale)
         this.float(target, 'Fogged!', color, now)
         break
       case 'thermal': {
@@ -1172,12 +1276,15 @@ export class Combat {
       case 'plasma': { // knocks their charge off and drops all their elements' power to PLASMA.cap
         this.hit(target, PLASMA.hit, color, now)
         this.burn(target, PLASMA.burn, 4, color, now)
-        this.charge[target] = null
-        this.ready[target] = null
-        this.knocked[target]++
-        const n = (1 - PLASMA.cap) / POWER_STEP
+        // Dec 3: the knockdown needs its two elements to average PLASMA.cutoff; the drop works at any power, scaled.
+        if (this.landCastPower >= PLASMA.cutoff) {
+          this.charge[target] = null
+          this.ready[target] = null
+          this.knocked[target]++
+        }
+        const n = ((1 - PLASMA.cap) * this.landCastPower) / POWER_STEP // a weaker Plasma drops them less
         for (const e of [...Object.keys(ELEMENTS), PARRY_POWER]) if (this.lossOf(target, e, now) < n) this.loss[target][e] = { n, at: now }
-        this.note(target, 'Overloaded!', `Plasma: your elements and parry above ${PLASMA.cap * 100}% drop to ${PLASMA.cap * 100}% power`, color, false, now)
+        this.note(target, 'Overloaded!', `Plasma: your elements and parry above ${Math.round((1 - n * POWER_STEP) * 100)}% drop to it`, color, false, now)
         this.float(target, 'Overloaded!', color, now)
         break
       }
@@ -1238,11 +1345,11 @@ export class Combat {
       const ch = this.chill[s]
       if (ch) ch.until += ms
       const sh = this.shield[s]
-      if (sh) sh.at += ms
+      if (sh) sh.until += ms
       if (this.mirrorUntil[s]) this.mirrorUntil[s] += ms
       if (this.doomAt[s]) this.doomAt[s] += ms
       if (this.shroudUntil[s]) this.shroudUntil[s] += ms
-      for (const t of [this.guardUntil, this.exposedUntil, this.soakedUntil, this.blessedUntil, this.fogUntil, this.noHealUntil]) if (t[s]) t[s] += ms
+      for (const t of [this.guardUntil, this.exposedUntil, this.soakedUntil, this.groundedUntil, this.blessedUntil, this.fogUntil, this.noHealUntil]) if (t[s]) t[s] += ms
     }
     for (const t of this.ticking) t.next += ms
     for (const f of this.flying) f.landAt += ms
@@ -1266,7 +1373,7 @@ export class Combat {
         this.landScale = 1
         this.by = null
       }
-      if (this.shield[s] && this.armor(s, now) < 1) this.shield[s] = null
+      if (this.shield[s] && this.shield[s]!.until <= now) this.shield[s] = null // faded: what it stored is lost
       // Storm: each pulse hurts as it starts.
       const st = this.static[s]
       if (st?.dmg && now >= st.start) {
@@ -1281,9 +1388,13 @@ export class Combat {
     }
     // Spells land in arrival order (a fast punch can beat a slow signature thrown earlier);
     // a finished match drops whatever is still in the air.
+    // Online: a parryable spell lands its target's lag later on the server (see LAG_CAP_MS).
     this.flying.sort((x, y) => x.landAt - y.landAt)
-    while (this.flying.length && this.flying[0].landAt <= now && !this.winner) {
-      const f = this.flying.shift()!
+    const due = (f: (typeof this.flying)[number]) => f.landAt + (f.bolt.parryable ? this.lag[f.target] ?? 0 : 0) <= now
+    while (!this.winner) {
+      const i = this.flying.findIndex(due)
+      if (i < 0) break
+      const f = this.flying.splice(i, 1)[0]
       if (f.bolt.parryable) this.lastParryable[f.target] = { at: f.landAt }
       this.landScale = (f.power ?? 1) * (f.castPower ?? 1)
       this.landCastPower = f.castPower ?? 1
@@ -1291,7 +1402,9 @@ export class Combat {
       this.pendingMiss = !!f.miss
       this.pendingWeak = !!f.weak
       this.landEl = f.el
+      this.landBurst = f.burst ?? null
       this.land(f.caster, f.target, f.el, f.shape, f.landAt, f.bolt)
+      this.landBurst = null
       this.pendingMiss = false
       this.pendingWeak = false
       this.by = null
@@ -1346,12 +1459,15 @@ export class Combat {
       locked: per((s) => Math.max(0, this.lockedUntil[s] - now)),
       recover: per((s) => Math.max(0, (this.parryLockUntil[s] ?? 0) - now)),
       shield: per((s) => Math.round(this.armor(s, now))),
+      aegisStored: per((s) => (this.shield[s] && this.shield[s]!.until > now ? this.shield[s]!.stored : 0)),
+      aegisMs: per((s) => (this.shield[s] ? Math.max(0, this.shield[s]!.until - now) : 0)),
       mirror: per((s) => Math.max(0, this.mirrorUntil[s] - now)),
       doom: per((s) => (this.doomAt[s] ? Math.max(0, this.doomAt[s] - now) : 0)),
       shroud: per((s) => Math.max(0, this.shroudUntil[s] - now)),
       guard: per((s) => Math.max(0, this.guardUntil[s] - now)),
       exposed: per((s) => Math.max(0, this.exposedUntil[s] - now)),
       soaked: per((s) => Math.max(0, this.soakedUntil[s] - now)),
+      grounded: per((s) => Math.max(0, (this.groundedUntil[s] ?? 0) - now)),
       blessed: per((s) => Math.max(0, this.blessedUntil[s] - now)),
       fog: per((s) => (this.fogShots[s] > 0 ? Math.max(0, this.fogUntil[s] - now) : 0)),
       fogShots: per((s) => (this.fogUntil[s] > now ? this.fogShots[s] : 0)),

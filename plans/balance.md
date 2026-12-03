@@ -7,8 +7,8 @@ Goal: winning takes variety. Mix lights and heavies (jab, then hook when there's
 
 | Rule | Value |
 |---|---|
-| Wear | By element. Light and Angelic +½ stack (Nov 25: Angelic was +1); heavy, signature, Unholy +1. Each stack −30% damage and heals, floor 30% (Nov 24: was 40%). A stack fades every 8 s (Nov 24: was 5 s; two elements alternated recovered fully). Stacks cap at the floor. Damage only. |
-| Combo wear | Hits at the average of its two elements' power, adds 1 stack to each. |
+| Wear | By element. Light and Angelic −15% power (Nov 25: Angelic was −30%); heavy, signature, Unholy −30%. Lower power = less damage and heals, floor 30% (Nov 24: was 40%). 30% recovers every 8 s (Nov 24: was 5 s; two elements alternated recovered fully). Damage only. |
+| Combo wear | Hits at the average of its two elements' power, takes 30% off each. |
 | Heavy | No wind-up. Stricter H (both posts full height, crossbar between): ~1.1 s to draw. |
 | Parry windows | Light 100 ms, heavy 150, signature 200, combo 150 (Nov 25: tightened after a playtest; signatures were ~100% parryable when focused). Glacier can't be parried. |
 | Flight times | Light 320 ms, heavy 700, signature 850, combo 900. |
@@ -229,8 +229,8 @@ no-heal; not stuns, knockdowns or wear). Backfire on a counterspell: half (15 or
 ### Wear recovery 8 s -> 10 s (Nov 24)
 Recovers 30% per 10 s (3%/s). Heavies every ~3.3 s: two elements alternating sink toward ~50-60%; three in
 rotation stay near full. Lightning static (70% cutoff) about once per 10 s per element. Plasma's 50% now takes
-~17 s to clear (was ~13): stronger, watch it. Execute's second hit in a Grave window: ~38. Player text no longer
-says "stack": it says "takes 30% off" and "recovers 30% every 10 s".
+~17 s to clear (was ~13): stronger, watch it. Execute's second hit in a Grave window: ~38. Player text
+talks in percentages: "takes 30% off" and "recovers 30% every 10 s".
 
 ### 10 s recovery check (Nov 24, simulated casts per bot, average power of its throws)
 At 8 s, two elements alternating recovered exactly in time; at 10 s they sink to the floor. Two-element bots
@@ -303,14 +303,14 @@ matchups vs this one player type (Vell's interrupts are built for heavy drawers)
 
 ### Angelic wears half as fast (Nov 25)
 Damage dodges wear by rotating elements; healing is all Angelic, so a second heal within 10 s was 70% and a third
-40%. Now heal, regen and Aegis add half a stack (like a light). Steady state: one Angelic spell every 5 s stays at
+40%. Now heal, regen and Aegis take 15% (like a light). Steady state: one Angelic spell every 5 s stays at
 100% (was ~50%); every 2.5 s settles near 75%; spamming still sinks to the 30% floor. Heal amounts unchanged
 (heal 34, regen 45 over 2.5 s, Aegis 45).
 Check vs others: a heal every 5 s is ~6.8 HP/s, above most bots' damage/s (2-6) but it's a full draw that
 deals nothing, and Grave (10 s no-heal), Lich (punishes heals) and interrupts answer it. Tidal Wave (Water) and
 Sunfire heal on other elements and are unchanged. Cleric and other healer bots heal more often at full power:
 small buff to those floors. Watch: a heal-every-5 s turtle against the low floors; if it stalls fights, trim
-HEAL to 30 rather than bring back the full stack.
+HEAL to 30 rather than bring back the full 30%.
 
 
 ### Heal 42 + cleanse (Nov 25)
@@ -447,7 +447,7 @@ reflect buff above; the user will playtest that it isn't too hard. Bots' parry r
 
 ### Parry wear, bots punish turtling (Nov 25)
 User: pure parrying (no casting) did better vs the Archwizard than casting. No cooldowns (only stagger/stun).
-Parry now has its own wear ('P', a "Parry" chip): each landed parry is one full stack (-30%, floor 30%, a stack
+Parry now has its own wear ('P', a "Parry" chip): each landed parry takes 30% (floor 30%, 30%
 back every 10 s), multiplying the reflect: 100 -> 70 -> 40 -> 30%. Misses add none (stagger already punishes).
 Bots with read > 0 (Warden up): if your parry is worn and you haven't attacked for 4 s, they bait with lights
 (each parry wears you more) and throw signatures once your parry is at 70% or less; capitalize bots also throw
@@ -470,7 +470,7 @@ charge knock-off, Plasma cap, Doom or curses. A landed parry wins the exchange. 
 Signature/combo hit numbers moved to SIG_HIT / COMBO_HIT tables (same values) so leak and land() agree.
 
 ### Missed parries wear too (Nov 25)
-User: every push should cost, so spam-parrying is never free. A miss now adds a parry wear stack (same as a
+User: every push should cost, so spam-parrying is never free. A miss now takes 30% parry power (same as a
 landed parry) on top of the stagger. Bots' turtle check (parry worn + no attack for 4 s) now also catches misses.
 
 ### Thermal and Steam draw faster for bots (Nov 26)
@@ -480,7 +480,7 @@ User: both easier to draw than their times said; Thermal easier than Steam. DRAW
 
 ### Counterspells and interrupts wear, and need 70% power (Nov 26)
 User: nothing should be spammable, and wear should be strategy: drain the element that beats yours, then they can't
-stop you. Was: counters/interrupts added no wear. Now an interrupt adds half a stack, a counterspell a full stack
+stop you. Was: counters/interrupts added no wear. Now an interrupt takes 15%, a counterspell 30%
 (combo counterspell: both its elements). Their stun/lock times never shrink (Silence 3 s, lock 0.75 s unchanged);
 instead they need COUNTER_CUTOFF 70% power, judged before the cast (same cutoff as Static and Doom). Under it they
 land and do nothing: an interrupt whiffs (you're locked 1 s), a counterspell misses. From fresh: 2 interrupts in a
@@ -548,7 +548,7 @@ setup follow-up window uses the 6 s. Prison keeps its stun as its edge.
 ### Parry: one push catches every spell in its window (Nov 26)
 User: against two foes, spells arriving together should both be parried if the push lands inside both windows.
 `parry()` now reflects (or destroys) every parryable spell in its window at the push; a spell outside its window
-just lands, no stagger. Parry wear: one stack per push, so a double parry is a bit stronger than two single
+just lands, no stagger. Parry wear: 30% per push, so a double parry is a bit stronger than two single
 ones. 1v1 is unchanged (one spell in flight at you at a time). Checked in the browser with the real Combat:
 40 ms apart, push 30 ms before the first: both reflected; 150 ms apart: first reflected, second lands.
 
@@ -610,7 +610,7 @@ bots with Water and Lightning open with a Water light to set up the soak. Heal s
 Pull the hand back with a heavy or bigger attack ready, hold, then push. It scales with the hold: under 250 ms a
 plain throw; from 250 ms (k = 1/4) to 1 s (k = 1, full; Nov 30: was 750 ms) every number scales linearly. Full: ×1.5 damage and
 burns (combos ×1.25; Nov 30: was ×1.4 / ×1.2, buffed for the 1 s hold; durations never longer), ×2 flight (heavy 700 → 1400 ms, signature 850 → 1700, combo 900 → 1800),
-2 wear stacks (normally 1), parry window 200 ms (normally 100). At 250 ms: ×1.13, ×1.25 flight, 1.25 stacks,
+−60% power (normally −30%), parry window 200 ms (normally 100). At 250 ms: ×1.13, ×1.25 flight, −37.5% power,
 125 ms window. Earth heavy at 500 ms: 30 dmg, 1050 ms flight; at 1 s: 36, 1400. Magma full: 113.
 Getting hit while pulling changes nothing: the hold is the cost (damage taken, time for them to counterspell).
 Attacks only: not for lights, counterspells, Angelic (heals, Regen, Aegis), Shroud, Twilight or Glacier (a 12 s
@@ -618,3 +618,55 @@ creep would just clutter the screen). Doom stays in. Two casts of one element at
 (was 100 ms): a 1.4 s spell was hard to time with others in the air, and its job is landing alongside them. A parried
 super comes back at normal strength. Online, the server times the pull itself and caps the hold the browser reports.
 Training dummies pull back a random 250 ms to 1 s ("Supers" chance); bots don't use supers yet.
+
+### Plasma cutoff (Dec 3)
+Plasma's knockdown and power cap only happen when its two elements average 70% power or more (the hit and burn
+still land, scaled). Rule: an on/off effect that can't scale needs a cutoff, like static (70%) and Earthquake (100%).
+Check vs the rest: it's still the only combo that knocks down and caps; Earthquake needs full Earth, so a
+mixed-power Plasma no longer out-disrupts it. Fire + Lightning spam can't keep it rolling.
+
+### Steam soaks 30 damage, Plasma's drop scales (Dec 3)
+Steam (from plans/spell-depth.md): attacks thrown in the fog miss until the misses add up to 30 damage (scaled by
+Steam's power; each miss counts what it would have hit for), or 6 s pass. Was 2 attacks. Two lights (~12-20) no
+longer clear it; one heavy plus a light usually does. Same scale as Aegis (45), but Steam blocks their throws.
+Plasma: the power drop now scales with Plasma's power (full: down to 50%; at 70%: down to 65%). Knockdown and drop
+still need 70%. Max HP left at 350: Steam's 30 is about what 2 average attacks did before, so fights shouldn't
+get faster. Bots still clear fog with lights (now takes more of them).
+
+### Parry windows by size, Plasma drop at any power (Dec 3)
+Parry windows: light 100, heavy 150, signature 200 ms; combos stay 100 (hard to draw already, and a parried combo
+is devastating, so they're worth throwing). Supers still widen toward 200 (signatures stay 200). Check: heavies
+and signatures get parried more, which pushes toward lights and combos; watch if signatures stop being thrown.
+Plasma's drop now works at any power (at 30%: down to 85%); only the knockdown needs 70%.
+
+### Twilight, Soaked, Blessed scale their %, not their time (Dec 3)
+Twilight always lasts 6 s (was 8 s, Dec 3 per plans/spell-depth.md); its guard (50%) and expose (100%) scale with its power (at 70%: 35% / 70%). Soaked
+(+50%) and Blessed (+30%) scale with the power of the hit or Heal that left them; both still last 4 s. Check: a
+weak Twilight used to be short but full strength, now long but weaker, about the same total value. Doom unchanged.
+
+### Storm fizzle cutoff (Dec 3)
+Like Lightning static: below 70% power Storm's pulses still hurt (scaled) but throws in a pulse don't fizzle or
+get zapped. Check: a weak Storm is now pure damage (~25 + 50, scaled), below Magma; only a strong one locks throws.
+
+### Power rule written down (Dec 3)
+Raw numbers scale with power. On/off effects need 70% (strong ones 100%). Effects with a strength (chill, Twilight,
+Soaked, Blessed, Steam's soak) scale the strength and keep their time; plain on/off-for-a-time effects (Prison,
+Shroud, Grave) scale their time. Exceptions: Doom always lands (the curse is the spell); the counterspell stun is
+all or nothing (70% to work); static pulse counts stay fixed (70% cutoff stops Lightning-spam setups).
+Steam's fog now always lasts 6 s; only its 30 soak scales.
+
+### Counterspells cost 15% (Dec 3)
+A counterspell now takes 15% of its element's power (combo counterspell: 15% from each), was 30%. Why: countering
+is a hard read under pressure and few players go for it; cheaper means more tries. Check: a fresh element can now
+counter 3 times before dropping under the 70% cutoff (1.00 -> 0.85 -> 0.70 -> 0.55), was 2. Still costs the
+drawing and the time.
+
+### Big build: Lob, Grounded, Aegis reflect, Tidal wash, counter drain, floor 25% (Dec 3)
+Built from plans/spell-depth.md (details and reasons there). Lob replaces Super: hold 0.5-2 s, flight x(1 + hold s),
+window +50 to +200 ms, no damage boost, normal power cost; readied spells fade at 5 s (was 3). Earth: Grounded
+(stops their power recovery 1.5/3/4 s) and damage 9/21 (was 10/24). Aegis: stores up to 45 of hits taken for 6 s,
+push to send 80% back, Unholy counterspell shatters it onto the holder, stores nothing under Grave. Tidal Wave at
+70%+ washes Blessed, Regen and Twilight guard. A landed counterspell drains their charged element 30%. Floor 25%.
+Check vs the rest: Lob is pure timing, so supers' old +50% damage is gone (fights a little longer). Grounded is
+small alone (~9% per element per heavy) but stacks with Plasma; watch Plasma -> Earth -> Glacier. Aegis full swing
+~45 avoided + 36 back for one slow cast, vs a signature ~30-40: fair given the shatter risk. Bots not retuned.

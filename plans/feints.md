@@ -8,8 +8,8 @@ opponent's counter finds nothing. This file covers how the bots handle feints, b
 | | Cost |
 |---|---|
 | Feinter | sign + drawing time spent, 0.5 s fizzle lock (no throws; signing still works) |
-| Defender throws a counterspell at nothing | its drawing, plus a wear stack |
-| Defender throws a quick interrupt at nothing | 1 s whiff lock, plus half a wear stack |
+| Defender throws a counterspell at nothing | its drawing, plus 30% of its element's power |
+| Defender throws a quick interrupt at nothing | 1 s whiff lock, plus 15% of its element's power |
 | Defender sees the drop and drops too | its drawing (and a fizzle if its stroke had started) |
 
 ## What the bots do

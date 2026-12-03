@@ -1,6 +1,10 @@
 import { HomeButton } from './HomeCorner'
-// Privacy: what the camera is used for and what (little) leaves the device. Keep this accurate
-// whenever data handling changes (new uploads, analytics, accounts, recordings).
+// Privacy policy. Must match what the app and server actually do: see "Privacy" in the repo CLAUDE.md.
+// Any change to data handling updates this page and UPDATED in the same change.
+const UPDATED = 'December 3, 2026'
+// TODO: set a real contact address before launch.
+const CONTACT = 'the contact address on this page'
+
 export function PrivacyPage({ onHome }: { onHome: () => void }) {
   return (
     <main className="page info-page">
@@ -8,6 +12,15 @@ export function PrivacyPage({ onHome }: { onHome: () => void }) {
         <h1 className="logo">Privacy</h1>
         <HomeButton onClick={onHome} />
       </div>
+
+      <section className="info-card">
+        <h2>The short version</h2>
+        <ul className="info-list">
+          <li>Your camera video never leaves your device.</li>
+          <li>You can play without an account.</li>
+          <li>No ads, no analytics and no tracking cookies. We don't sell or share your data.</li>
+        </ul>
+      </section>
 
       <section className="info-card">
         <h2>Your camera</h2>
@@ -21,13 +34,72 @@ export function PrivacyPage({ onHome }: { onHome: () => void }) {
       </section>
 
       <section className="info-card">
+        <h2>What stays on your device</h2>
+        <ul className="info-list">
+          <li>Your settings, theme and Tower progress are kept in your browser's storage.</li>
+          <li>Clearing this site's data in your browser erases them.</li>
+        </ul>
+      </section>
+
+      <section className="info-card">
+        <h2>What reaches our server</h2>
+        <ul className="info-list">
+          <li>In online matches, your signs, drawn lines and spells are sent to run the match. They aren't saved.</li>
+          <li>Finished online matches are saved: who played, who won, ratings and match stats.</li>
+          <li>Quick chat lines aren't saved. There's no text chat.</li>
+          <li>Your IP address is used only for a short time to limit spam and overload. We don't store it.</li>
+        </ul>
+      </section>
+
+      <section className="info-card">
         <h2>Accounts</h2>
         <ul className="info-list">
           <li>An account is optional. Guests can play everything except Ranked.</li>
-          <li>If you sign in with Google, we get your name and email from it. We never show your email to anyone.</li>
-          <li>Other players see your wizard name and your match results.</li>
-          <li>We don't get or store any password. You stay signed in with a cookie that only our server can read.</li>
-          <li>There's no text chat. In matches you can send preset quick chat lines, which aren't saved.</li>
+          <li>If you sign in with Google, we get your Google ID, name and email. We never show your email to anyone and never send you marketing email.</li>
+          <li>We store your wizard name, portrait, ratings, match history, friends and blocks.</li>
+          <li>Other players see your wizard name, portrait and match results.</li>
+          <li>We don't get or store any password.</li>
+        </ul>
+      </section>
+
+      <section className="info-card">
+        <h2>Cookies</h2>
+        <ul className="info-list">
+          <li>One sign-in cookie keeps you signed in for up to 30 days. Only our server can read it.</li>
+          <li>A short-lived cookie protects the Google sign-in step.</li>
+          <li>Guests get no cookies.</li>
+        </ul>
+      </section>
+
+      <section className="info-card">
+        <h2>Who handles the data</h2>
+        <ul className="info-list">
+          <li>Amazon Web Services hosts the game, its database and its backups.</li>
+          <li>Google handles sign-in.</li>
+          <li>Fonts and the hand-tracking program are served by us, not by other companies.</li>
+        </ul>
+      </section>
+
+      <section className="info-card">
+        <h2>Your data, your call</h2>
+        <ul className="info-list">
+          <li>To see, fix or delete your account data, contact us at {CONTACT} from your sign-in email.</li>
+          <li>Deleting your account removes your profile, ratings, friends and sign-in. Past match results stay for the other players in them, with the name you used in that match.</li>
+        </ul>
+      </section>
+
+      <section className="info-card">
+        <h2>Children</h2>
+        <ul className="info-list">
+          <li>The game isn't meant for children under 13. If a child under 13 made an account, contact us and we'll delete it.</li>
+        </ul>
+      </section>
+
+      <section className="info-card">
+        <h2>Changes</h2>
+        <ul className="info-list">
+          <li>When this policy changes, the date below changes too.</li>
+          <li>Last updated {UPDATED}.</li>
         </ul>
       </section>
     </main>

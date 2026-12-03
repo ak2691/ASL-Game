@@ -581,11 +581,11 @@ function Impact({ b, landed = false }: { b: Bolt; landed?: boolean }) {
   if (b.kind !== 'counter') special(b, r, parts, delay)
 
   return (
-    // A super lands: "Super" before its name, and the name and flash grow with how full it was (--k).
-    <div className={`impact ${b.kind} tier-${b.tier} ${b.superK ? 'super' : ''}`} style={{ color: b.color, '--d': d(), '--fly': d(), '--k': b.superK ?? 0 } as Vars}>
+    // A Lob lands: "Lobbed" before its name; the name and flash grow with how full it was (--k).
+    <div className={`impact ${b.kind} tier-${b.tier} ${b.lobK ? 'super' : ''}`} style={{ color: b.color, '--d': d(), '--fly': d(), '--k': b.lobK ?? 0 } as Vars}>
       <div className="impact-flash" />
       {parts}
-      <span className="impact-name">{b.kind === 'counter' ? 'Countered!' : b.superK ? `Super ${b.name}` : b.name}</span>
+      <span className="impact-name">{b.kind === 'counter' ? 'Countered!' : b.lobK ? `Lobbed ${b.name}` : b.name}</span>
     </div>
   )
 }
@@ -612,7 +612,7 @@ export function StatusFx({ side, view }: { side: Fid; view: CombatView }) {
       {view.burning[side] && <div className="st-burn" />}
       {view.regen[side] && <div className="st-regen" />}
       {view.chill[side] > 0 && <div className="st-chill" />}
-      {view.shield[side] > 0 && <div className="st-aegis" />}
+      {(view.aegisMs?.[side] ?? 0) > 0 && <div className="st-aegis" />}
       {view.mirror[side] > 0 && <div className="st-mirror" />}
       {view.shroud[side] > 0 && <div className="st-shroud" />}
       {view.fog[side] > 0 && <div className="st-steam" />}
@@ -813,11 +813,13 @@ export function StatusRow({ view, side, hand = false, max = 5 }: { view: CombatV
     view.burning[side] && { k: 'burn' },
     view.exposed[side] > 0 && { k: 'exposed', ms: view.exposed[side] },
     (view.soaked?.[side] ?? 0) > 0 && { k: 'soaked', ms: view.soaked[side] },
+    (view.grounded?.[side] ?? 0) > 0 && { k: 'grounded', ms: view.grounded[side] },
     view.fog[side] > 0 && { k: 'fog', ms: view.fog[side], n: view.fogShots?.[side] },
     view.noHeal[side] > 0 && { k: 'noHeal', ms: view.noHeal[side] },
     view.glacier[side] > 0 && { k: 'glacier', ms: view.glacier[side] },
     view.regen[side] && { k: 'regen', good: true },
     view.mirror[side] > 0 && { k: 'mirror', ms: view.mirror[side], good: true },
+    (view.aegisMs?.[side] ?? 0) > 0 && { k: 'aegis', ms: view.aegisMs[side], n: view.aegisStored?.[side], good: true },
     view.shroud[side] > 0 && { k: 'shroud', ms: view.shroud[side], good: true },
     view.guard[side] > 0 && { k: 'guard', ms: view.guard[side], good: true },
     (view.blessed?.[side] ?? 0) > 0 && { k: 'blessed', ms: view.blessed[side], good: true },

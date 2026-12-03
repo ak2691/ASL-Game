@@ -15,7 +15,7 @@ import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { WebSocketServer, type WebSocket } from 'ws'
-import { Combat, MAX_HP, canSuper, type Fid, type Side } from '../apps/web/src/combat.ts'
+import { Combat, MAX_HP, canLob, type Fid, type Side } from '../apps/web/src/combat.ts'
 import { COUNTDOWNS, QUICK_CHAT, HP_MAX, HP_MIN, ROOM_MAX, TEAM_MAX, type ClientMsg, type OppEvent, type PartyInfo, type Presence, type QueueInfo, type ServerMsg, type SocialMsg, type StateFields } from '../apps/web/src/protocol.ts'
 import { hideShrouded, idsFor, viewFor } from '../apps/web/src/teamView.ts'
 import { DuoBots, DUO_HP, DUO_TOP } from '../apps/web/src/duo.ts'
@@ -71,7 +71,7 @@ const MAX_INK = 3000 // stroke points kept per drawing
 // its reading decides (so a spell can't be claimed without drawing it). `npm run dev` passes
 // --trust-drawings, so the ?debug cast buttons (example paths, not real strokes) work locally.
 const TRUST_DRAWINGS = process.argv.includes('--trust-drawings')
-const PULL_SLACK_MS = 150 // a super's pull, timed here: allow this much network jitter
+const RTT_EVERY_MS = 1000 // during fights: measure each player's round trip this often (parry lag; combat.ts LAG_CAP_MS)
 const SHAPES: ShapeModel = (() => {
   const m = JSON.parse(readFileSync(new URL('../apps/web/public/models/shapes.json', import.meta.url), 'utf8'))
   return { labels: m.labels, layers: m.layers.map((l: { w: number[]; b: number[] }) => ({ ...l, w: Float32Array.from(l.w), b: Float32Array.from(l.b) })) }
@@ -91,7 +91,7 @@ interface Seat {
   progress: number // Duo Tower floors this player has cleared (their browser remembers it)
   sent: Record<string, string> // each state field as last sent to this socket (JSON), so only changes go out
   ink: Pt[] // the stroke being drawn, as the browser's recognizer sees it (camera pixels, up to scale)
-  pullAt?: number | null // a super's pull back started (server time); timed here, not trusted from the browser
+  pullAt?: number | null // a Lob's pull back started (server time); timed here, not trusted from the browser
   player: { userId: string; name: string; portrait: string } | null // signed in (null = a guest)
   chatAt: number // last quick chat line (rate limit)
 }
@@ -1262,17 +1262,18 @@ function onMessage(ws: WebSocket, msg: ClientMsg) {
       room.combat.strokeCancelled(side)
       return relay(room, seat, { kind: 'cleared' })
     case 'pull': {
-      // A super's pull back: only with a superable spell ready. The opponent sees it gather.
+      // A Lob's pull back: only with a lobbable spell ready. The opponent sees it gather.
       const r = room.combat.view(now).ready[side]
-      if (!r || !canSuper(r.el, r.shape) || seat.pullAt) return
+      if (!r || !canLob(r.el, r.shape) || seat.pullAt) return
       seat.pullAt = now
+      send(seat.ws, { t: 'pulled' }) // your hold ring starts from this, so it never shows more than the server counts
       return relay(room, seat, { kind: 'pull' })
     }
     case 'push': {
-      // A super's hold: what the browser measured, capped by what the server saw (plus PULL_SLACK_MS for jitter).
-      const seen = seat.pullAt ? now - seat.pullAt + PULL_SLACK_MS : 0
+      // A Lob's hold: timed here only, from the pull's arrival (Dec 2: no slack, nothing taken from the browser).
+      const held = seat.pullAt ? now - seat.pullAt : 0
       seat.pullAt = null
-      const res = room.combat.push(side, now, Math.min(Math.max(0, Number(msg.held) || 0), seen))
+      const res = room.combat.push(side, now, held)
       if (res === 'ok') relay(room, seat, { kind: 'cast' })
       else if (res === 'static') relay(room, seat, { kind: 'cleared' })
       room.combat.update(now) // a heal applies at once
@@ -1367,7 +1368,15 @@ wss.on('connection', (ws, req) => {
   let filled = performance.now()
   let kicked = false
   alive.set(ws, true)
-  ws.on('pong', () => alive.set(ws, true))
+  ws.on('pong', () => {
+    alive.set(ws, true)
+    const sent = rttSent.get(ws)
+    if (sent === undefined) return
+    rttSent.delete(ws)
+    const sample = performance.now() - sent
+    const prev = rttOf.get(ws)
+    rttOf.set(ws, prev === undefined ? sample : prev * 0.7 + sample * 0.3) // smoothed: one slow packet barely moves it
+  })
   ws.on('message', (data) => {
     if (kicked) return // closing: whatever was already on its way is ignored
     const now = performance.now()
@@ -1423,6 +1432,25 @@ wss.on('connection', (ws, req) => {
   })
   ws.on('error', () => ws.terminate())
 })
+// Parry lag (Dec 2): during fights, time a ping to every player and give the fight their round trip.
+const rttSent = new WeakMap<WebSocket, number>()
+const rttOf = new WeakMap<WebSocket, number>()
+setInterval(() => {
+  for (const room of rooms.values()) {
+    if (room.phase !== 'fighting') continue
+    for (const seat of room.seats) {
+      const ws = seat.ws
+      if (!ws || !seat.fid || ws.readyState !== 1) continue
+      const rtt = rttOf.get(ws)
+      if (rtt !== undefined) room.combat.setLag(seat.fid, rtt)
+      if (!rttSent.has(ws)) {
+        rttSent.set(ws, performance.now())
+        ws.ping()
+      }
+    }
+  }
+}, RTT_EVERY_MS)
+
 // Drop connections that stopped answering (their 'close' then frees the seat after the grace period).
 setInterval(() => {
   for (const ws of wss.clients) {

@@ -26,7 +26,7 @@ export type ClientMsg =
   | { t: 'cleared' } // a stroke too short to count (just settling the hand)
   | { t: 'aim'; target: Fid | null } // team fights: who your next throw goes to, as you see them ('enemy', 'enemy2', 'ally'; null = default)
   | { t: 'pull' } // a super's pull back started (the server times it)
-  | { t: 'push'; held?: number } // a push toward the camera (held: a super's pull back in ms; the server caps it by its own timing)
+  | { t: 'push' } // a push toward the camera (a super's hold is timed on the server, from its 'pulled')
   | { t: 'parry' } // both hands pushed at once
   | { t: 'uncharge' } // an open hand held while charged (nothing drawn): drop the charge
   // Quick match: join or leave the queue; answer "Match found". In a party of 2, only the leader queues (2v2).
@@ -106,6 +106,7 @@ export type ServerMsg =
   | { t: 'countdown'; ms: number }
   | { t: 'start' }
   | { t: 'state'; at: number; d: Partial<StateFields> } // what changed since the last one (see StateFields); at = the server's clock
+  | { t: 'pulled' } // your super's pull back reached the server: your hold ring starts now
   | { t: 'opp'; from: Fid; ev: OppEvent } // another fighter's casting, by their id as you see them
   | { t: 'away'; ms: number } // someone disconnected; they have this long to come back
   | { t: 'back' } // ...and they're back
@@ -125,5 +126,5 @@ export interface StateFields extends CombatView {
 
 /** Fields that count down (ms left). On the wire they're end times on the server's clock (0 = none), so they
  *  stay the same between events and aren't resent; the browser counts them down itself. */
-// `power` is sent the same way: for each weakened element, the time it's back to full power (POWER_DECAY_MS per stack).
-export const COUNTDOWNS = ['silenced', 'chillMs', 'fizzled', 'staggered', 'locked', 'recover', 'mirror', 'doom', 'shroud', 'guard', 'exposed', 'soaked', 'blessed', 'fog', 'noHeal', 'glacier'] as const satisfies readonly (keyof CombatView)[]
+// `power` is sent the same way: for each weakened element, the time it's back to full power (POWER_DECAY_MS per 30%).
+export const COUNTDOWNS = ['silenced', 'chillMs', 'fizzled', 'staggered', 'locked', 'recover', 'mirror', 'doom', 'shroud', 'guard', 'exposed', 'soaked', 'grounded', 'aegisMs', 'blessed', 'fog', 'noHeal', 'glacier'] as const satisfies readonly (keyof CombatView)[]

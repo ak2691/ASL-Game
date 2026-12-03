@@ -83,9 +83,9 @@ mkdir -p ~/asl
 
 ## 4. DNS
 
-Route 53 → **Hosted zones** → `aslwizard.com` → **Create record**: name empty, type **A**, value = the static IP,
+Route 53 → **Hosted zones** → `abracaduel.com` → **Create record**: name empty, type **A**, value = the static IP,
 TTL 300, Simple routing. (Optional: the same again with name `www`.) Leave the NS and SOA records alone.
-Wait until `nslookup aslwizard.com` shows the IP (minutes, sometimes an hour). Caddy can't get a certificate
+Wait until `nslookup abracaduel.com` shows the IP (minutes, sometimes an hour). Caddy can't get a certificate
 before that.
 
 ## 5. Settings in AWS Secrets Manager
@@ -105,8 +105,8 @@ effectively free). Before each start, `fetch-secrets.sh` on the server reads it 
 
    | Key | Value |
    | --- | --- |
-   | `SITE_ADDRESS` | `aslwizard.com` (with www too: `aslwizard.com, www.aslwizard.com`) |
-   | `PUBLIC_URL` | `https://aslwizard.com` |
+   | `SITE_ADDRESS` | `abracaduel.com` (with www too: `abracaduel.com, www.abracaduel.com`) |
+   | `PUBLIC_URL` | `https://abracaduel.com` |
    | `POSTGRES_PASSWORD` | the value from 1 |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the Google Cloud console |
    | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | leave out until Discord sign-in is built |
@@ -114,7 +114,7 @@ effectively free). Before each start, `fetch-secrets.sh` on the server reads it 
 
    Encryption key: the default `aws/secretsmanager`. Name it **`prod/aslwizard`**. No rotation. Store.
    (Values can't contain a single quote or a line break; generated passwords and OAuth keys never do.)
-3. **Google sign-in:** in the Google Cloud console, add `https://aslwizard.com/auth/google/callback` to the OAuth
+3. **Google sign-in:** in the Google Cloud console, add `https://abracaduel.com/auth/google/callback` to the OAuth
    client's **Authorized redirect URIs**.
 4. **A key for the server.** Lightsail can't use AWS's built-in instance permissions, so the server gets its own
    IAM user, allowed only to read this secret (and, in step 8, write backups):

@@ -68,3 +68,14 @@ export function allowCamera() {
     /* not saved */
   }
 }
+
+/** Why this browser can't run the game, as a line to show the player, or null if it should work.
+ *  In-app browsers (links opened inside Instagram, TikTok, Discord...) usually block the camera. */
+export function browserProblem(): string | null {
+  const ua = navigator.userAgent
+  if (/FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|BytedanceWebview|Snapchat|Discord|Messenger|LinkedInApp|Line\/|Twitter/i.test(ua))
+    return 'Open this page in Safari or Chrome to use your camera.'
+  if (typeof WebAssembly !== 'object' || !window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
+    return "This browser can't run the game. Try Chrome, Edge, Firefox or Safari."
+  return null
+}

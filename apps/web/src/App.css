@@ -168,7 +168,7 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .bolt.tier-light { --size: clamp(130px, 27vmin, 260px); }
 .bolt.tier-heavy { --size: clamp(180px, 38vmin, 380px); }
 .bolt.tier-signature { --size: clamp(220px, 42vmin, 440px); }
-/* Super (pulled back before the throw): bigger, so its slow flight reads as a charged spell */
+/* Lob (pulled back before the throw): bigger, so its slow flight reads */
 .bolt.tier-heavy.charged { --size: clamp(230px, 48vmin, 480px); }
 .bolt.tier-signature.charged { --size: clamp(270px, 52vmin, 540px); }
 .bolt.from-enemy .projectile { transform: scaleX(-1); }
@@ -212,7 +212,7 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .tier-signature .impact-name { font-size: clamp(18px, 6cqw, 44px); animation-duration: 1500ms; }
 @keyframes slam { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1.8); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.95); } }
 .impact.heal .impact-name { animation-name: heal-rise; }
-/* A super landing (Nov 30): its name and flash grow with how full the super was (--k, 1/4 to 1). */
+/* A Lob landing: its name and flash grow with how full the hold was (--k, 1/4 to 1). */
 /* Font size, not scale: a scale on top of the name's centering transform pushed it off center. */
 .tier-heavy.super .impact-name { font-size: calc(clamp(15px, 4.5cqw, 30px) * (1.1 + 0.6 * var(--k))); }
 .tier-signature.super .impact-name { font-size: calc(clamp(18px, 6cqw, 44px) * (1.1 + 0.6 * var(--k))); }
@@ -385,7 +385,7 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .enemy-canvas.ready .enemy-stroke { animation: enemy-ready 0.25s ease-in-out infinite alternate; }
 @keyframes enemy-ready { to { opacity: 0.55; } }
 .duel .enemy-canvas.ready { animation: none; }
-/* Super tell (pulling back): sparks of the spell's color stream into the drawing, denser and brighter as the
+/* Lob tell (pulling back): sparks of the spell's color stream into the drawing, denser and brighter as the
    pull goes on, and the drawing glows harder. Transforms and opacity only (smooth over a running arena). */
 .gather { position: absolute; inset: 0; pointer-events: none; container-type: size; opacity: calc(0.35 + 0.65 * var(--pull)); }
 .gather i { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%;
@@ -400,6 +400,7 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .leave-title { font-size: 1.3rem; text-align: center; } .leave-text { margin: 0; color: var(--sub); text-align: center; }
 .home-privacy { max-width: 340px; margin: 18px 0 0; color: var(--sub); font-size: 14px; text-align: center; line-height: 1.5; }
 .home-privacy a { color: var(--main); }
+.home-browser { max-width: 340px; margin: 18px 0 0; color: var(--main); font-weight: 700; text-align: center; line-height: 1.4; }
 .tut-basics { margin: 0; padding-left: 20px; max-width: 360px; text-align: left; color: var(--text, #ddd); display: flex; flex-direction: column; gap: 8px; }
 
 /* ---- Holy / Unholy / combos -------------------------------------------------------------- */

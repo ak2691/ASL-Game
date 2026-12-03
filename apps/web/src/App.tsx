@@ -5,6 +5,7 @@ import { SpellPage, type Mode } from './SpellPage'
 import { getOnlineFlag } from './online'
 import { Spellbook } from './Spellbook'
 import { PrivacyPage } from './PrivacyPage'
+import { browserProblem } from './camera'
 import { SettingsPage } from './SettingsPage'
 import { HomeCorner } from './HomeCorner'
 import { HomeBackdrop } from './HomeBackdrop'
@@ -101,6 +102,7 @@ function Home({ slideTo }: { slideTo: (m: Page) => void }) {
           </button>
         ))}
       </nav>
+      {browserProblem() && <p className="home-browser">{browserProblem()}</p>}
       <p className="home-privacy">
         This game needs your camera. Your video stays on your device: it's never saved or shown to anyone.{' '}
         <a href="#privacy" onClick={(e) => (e.preventDefault(), slideTo('privacy'))}>

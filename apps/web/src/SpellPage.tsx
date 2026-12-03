@@ -1,7 +1,7 @@
 // Spellcasting prototype: sign an element letter to charge, then pinch (or point) and draw a shape.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DrawingUtils, HandLandmarker, type NormalizedLandmark } from '@mediapipe/tasks-vision'
-import { allowCamera, camAllowed, openCamera, type CameraInfo } from './camera'
+import { allowCamera, browserProblem, camAllowed, openCamera, type CameraInfo } from './camera'
 import { classify, loadRecognizer, trueShape, type Hand } from './recognition'
 import { directionLetter, passesGate } from './rules'
 import { getTracker, type Handed } from './trackers'
@@ -16,7 +16,7 @@ import { markBeaten } from './account'
 import { DummyArena, LADDER, PracticeArena, beaterOf, dummyTimes, wizardCastMs, shapePoints, type Arena, type Difficulty, type Snapshot } from './battle'
 import { HAND_ICONS, HAND_WORDS } from './statusIcons'
 import { BoltLayer, Impacts, ParryRings, StatusFx, StatusRow, canActState, setLocalBoltClock, useShake } from './effects'
-import { SUPER_PULL_MS, SUPER_MIN_MS, superK, INTERRUPT_LOCK_MS, canSuper, PARRY_POWER, PARRY_WINDOW_MS, type Bolt, type Fid, type Side } from './combat'
+import { LOB_PULL_MS, LOB_MIN_MS, lobK, INTERRUPT_LOCK_MS, canLob, PARRY_POWER, PARRY_WINDOW_MS, type Bolt, type Fid, type Side } from './combat'
 import { TeamArena, type TeamSnapshot } from './team'
 import { HP_MAX, HP_MIN, QUICK_CHAT, TEAM_MAX } from './protocol'
 import { pencil, play, useFightSfx } from './sfx'
@@ -88,7 +88,7 @@ function isPush(buf: PalmSample[]) {
   const each = 1 + (g - 1) * PUSH_EVEN
   return growth(buf, 's') >= g && growth(buf, 'w') >= each && growth(buf, 'l') >= each && steady(buf)
 }
-/** A pull: a push backwards (the palm shrank by the same share, evenly). Starts a charge (combat.ts SUPER_PULL_MS). */
+/** A pull: a push backwards (the palm shrank by the same share, evenly). Starts a charge (combat.ts LOB_PULL_MS). */
 function isPull(buf: PalmSample[]) {
   if (buf.length < 2) return false
   const g = getPushGrowth()
@@ -350,7 +350,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   const dummyPools = useMemo((): [string[], string[]] => [dummyPool, dummyPool2], [dummyPool, dummyPool2])
   // Tutorial "Try it": the dummy throws heavy Earth for you to parry, a slow Meteor to counter, or two dummies to aim at.
   // Nothing here is saved: leaving the try puts the dummy back the way it was.
-  const tutorialTry = (kind: 'parry' | 'two' | 'counter' | 'super' | null) => {
+  const tutorialTry = (kind: 'parry' | 'two' | 'counter' | 'lob' | null) => {
     setTwoFoes(kind === 'two', false)
     dummy.current.pool = kind === 'parry' ? ['E:h'] : kind === 'counter' ? ['F:flame'] : dummyPool
     // Counterspell try: a slow Meteor, so there's time to sign W and draw the counter while it holds Fire.
@@ -604,7 +604,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         let signPushAt = -1e9
         let drawPushAt = -1e9
         let parryAt = -1e9
-        // Super: when the hand pulled back with a heavy or bigger ready.
+        // Lob: when the hand pulled back with a heavy or bigger ready.
         let pullAt: number | null = null
         // Two enemies: the aim zone (the highlight while you hold a spell).
         let zone: Zone = 'left'
@@ -1056,16 +1056,22 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           // progress, so drawing never throws by accident. The fight decides what it throws, if anything.
           // Two hands: holding the letter already puts the pen down, so a push still counts while the line is
           // only a dot (the dot is thrown away). That's the quick interrupt: sign, then push before you draw.
-          // Super: pull back, hold, then push. It scales with the hold (combat.ts superK); under SUPER_MIN_MS, a plain throw.
+          // Lob: pull back, hold, then push. It scales with the hold (combat.ts lobK); under LOB_MIN_MS, a plain throw.
           // Getting hit doesn't stop it: the time itself is the cost.
-          if (!myReady || !canSuper(myReady.el, myReady.shape)) pullAt = null
+          if (!myReady || !canLob(myReady.el, myReady.shape)) pullAt = null
           else if (pullAt === null && !committed && isPull(sizes)) {
             pullAt = now
             arena.current.pull?.() // online: the server times it and shows your opponent
           }
           const held = pullAt !== null ? now - pullAt : 0
-          const charged = superK(held) >= 1
-          if (!parried && myReady && sizes.length > 1 && !committed) {
+          // Online (Dec 2): the ring starts when the server confirmed the pull, so it never shows more than the
+          // server will count. Offline: from your own pull.
+          const ringAt = pullAt === null ? null : arena.current.pullStart ? arena.current.pullStart() : pullAt
+          const ringHeld = ringAt !== null ? now - ringAt : 0
+          const charged = lobK(ringHeld) >= 1
+          // A push with nothing readied releases a stored Aegis (combat.ts release).
+          const canRelease = !myReady && (view.aegisStored?.player ?? 0) > 0
+          if (!parried && (myReady || canRelease) && sizes.length > 1 && !committed) {
             if (isPush(sizes)) {
               dropDot()
               if (aimOnRef.current) {
@@ -1097,10 +1103,10 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
               ctx.shadowBlur = 0
               ctx.globalAlpha = 1
               // Charging: a ring fills around the glow; full = charged.
-              if (pullAt !== null) {
-                const k = Math.min(1, (now - pullAt) / SUPER_PULL_MS)
+              if (ringAt !== null) {
+                const k = Math.min(1, ringHeld / LOB_PULL_MS)
                 ctx.lineWidth = Math.max(4, 0.012 * W)
-                ctx.strokeStyle = charged ? '#fff' : superK(held) ? chargeInfo(myReady.el).color : 'rgba(255,255,255,0.35)' // faint until it counts
+                ctx.strokeStyle = charged ? '#fff' : lobK(ringHeld) ? chargeInfo(myReady.el).color : 'rgba(255,255,255,0.35)' // faint until it counts
                 ctx.beginPath()
                 ctx.arc(cx, cy, 0.13 * W, -Math.PI / 2, -Math.PI / 2 + k * 2 * Math.PI)
                 ctx.stroke()
@@ -1535,7 +1541,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
                         {camReady ? 'Ready' : camBlocked ? 'Camera blocked' : 'Starting camera'}
                       </button>
                     )}
-                    {camBlocked && <small className="setup-help">Allow the camera for this site in your browser, then reload.</small>}
+                    {camBlocked && <small className="setup-help">{browserProblem() ?? 'Allow the camera for this site in your browser, then reload.'}</small>}
                     {/* Who you're waiting for: each player, Ready (camera on and pressed) or still setting up. */}
                     <ul className="setup-who">
                       {lobby!.seats.map((s, i) => (
@@ -1600,7 +1606,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
               ) : waitCam ? (
                 <>
                   <button className="cta" disabled>{camBlocked ? 'Camera blocked' : 'Starting camera'}</button>
-                  {camBlocked && <small className="setup-help">Allow the camera for this site in your browser, then reload.</small>}
+                  {camBlocked && <small className="setup-help">{browserProblem() ?? 'Allow the camera for this site in your browser, then reload.'}</small>}
                 </>
               ) : (
                 <button className="cta" onClick={startPractice}>Start battle</button>
@@ -1798,7 +1804,7 @@ const ZOOM_MAX = 2.5
 const ZOOM_FILL = 0.75 // a zoomed drawing fills this much of the visible area
 /** fit (Nov 28, the phone teammate panel): show the whole drawing, scaled to fill the box, however wide or short
  *  the box is (never cropped), whatever the Drawing zoom setting. */
-/** Super tell: sparks streaming into the opponent's drawing from all around (angle, start delay). */
+/** Lob tell: sparks streaming into the opponent's drawing from all around (angle, start delay). */
 const GATHER_SPARKS = Array.from({ length: 12 }, (_, i) => ({ a: (i * 360) / 12 + (i % 2) * 9, d: ((i * 7) % 5) * 0.11 }))
 function EnemyCanvas({ cast, zoom = false, fit = false }: { cast: Snapshot['enemyCast']; zoom?: boolean; fit?: boolean }) {
   const fw = FRAME_H * (cast?.view.aspect ?? 16 / 9)
@@ -2322,10 +2328,10 @@ const DummyMenu = memo(function DummyMenu(props: { twoFoes: boolean; setTwoFoes:
           </StepRow>
           <StepRow label="Rest" value={pace.gapMs} min={GAP_MS.min} max={GAP_MS.max} step={250} show={gap(pace.gapMs)} lo="Relentless" hi="Relaxed" onChange={(v) => setPace({ ...pace, gapMs: v })} />
           <StepRow label="Parry chance" value={pace.parryPct} min={0} max={100} step={5} show={`${pace.parryPct}%`} lo="Never" hi="Always" onChange={(v) => setPace({ ...pace, parryPct: v })} />
-          <StepRow label="Supers" value={pace.pullPct ?? 0} min={0} max={100} step={5} show={`${pace.pullPct ?? 0}%`} lo="Never" hi="Always" onChange={(v) => setPace({ ...pace, pullPct: v })} />
+          <StepRow label="Lobs" value={pace.pullPct ?? 0} min={0} max={100} step={5} show={`${pace.pullPct ?? 0}%`} lo="Never" hi="Always" onChange={(v) => setPace({ ...pace, pullPct: v })} />
           {(pace.pullPct ?? 0) > 0 && (
-            // Super hold: Random (the far left) or a fixed hold for every super, to drill one speed.
-            <StepRow label="Super hold" value={pace.pullMs || SUPER_MIN_MS - 50} min={SUPER_MIN_MS - 50} max={SUPER_PULL_MS} step={50} show={pace.pullMs ? `${pace.pullMs / 1000} s` : 'Random'} lo="Random" hi={`${SUPER_PULL_MS / 1000} s`} onChange={(v) => setPace({ ...pace, pullMs: v < SUPER_MIN_MS ? 0 : v })} />
+            // Lob hold: Random (the far left) or a fixed hold for every Lob, to drill one speed.
+            <StepRow label="Lob hold" value={pace.pullMs || LOB_MIN_MS - 50} min={LOB_MIN_MS - 50} max={LOB_PULL_MS} step={50} show={pace.pullMs ? `${pace.pullMs / 1000} s` : 'Random'} lo="Random" hi={`${LOB_PULL_MS / 1000} s`} onChange={(v) => setPace({ ...pace, pullMs: v < LOB_MIN_MS ? 0 : v })} />
           )}
         </div>
         <h3 className="dm-section">Help</h3>

@@ -1,6 +1,6 @@
 // Online play: one WebSocket to the game server. The server runs the fight; this mirrors its
 // state for the page, relays your casting steps, and builds the opponent's cast from theirs.
-import { MAX_HP, POWER_DECAY_MS, POWER_FLOOR, POWER_STEP, SUPER_PULL_MS, type CombatView, type Fid } from './combat'
+import { MAX_HP, POWER_DECAY_MS, POWER_FLOOR, POWER_STEP, LOB_PULL_MS, type CombatView, type Fid } from './combat'
 import { spellOf, type Arena, type OppCast, type Pt01 } from './battle'
 import { COUNTDOWNS, type ClientMsg, type DuoRoom, type OppEvent, type PartyInfo, type QueueInfo, type SeatInfo, type ServerMsg, type StateFields } from './protocol'
 import type { BotInfo } from './duo'
@@ -70,12 +70,15 @@ const EMPTY_VIEW: CombatView = {
   charge: { player: null, enemy: null },
   mix: { player: [], enemy: [] },
   shield: { player: 0, enemy: 0 },
+  aegisStored: { player: 0, enemy: 0 },
+  aegisMs: { player: 0, enemy: 0 },
   mirror: { player: 0, enemy: 0 },
   doom: { player: 0, enemy: 0 },
   shroud: { player: 0, enemy: 0 },
   guard: { player: 0, enemy: 0 },
   exposed: { player: 0, enemy: 0 },
   soaked: { player: 0, enemy: 0 },
+  grounded: { player: 0, enemy: 0 },
   blessed: { player: 0, enemy: 0 },
   fog: { player: 0, enemy: 0 },
   fogShots: { player: 0, enemy: 0 },
@@ -154,6 +157,7 @@ export class OnlineArena implements Arena {
   private powerEnds: Record<Fid, Record<string, number>> | null = null // performance.now() time each weakened element is back to full
   private frozenAt: number | null = null // paused: countdowns hold at this time
   private conn: Record<Fid, 'away' | 'left'> = {}
+  private myPullAt: number | null = null // your Lob's pull, as confirmed by the server (performance.now())
   private names: Record<Fid, string> = {} // players' names by fighter id (online)
   private casts: Record<Fid, OppCast | null> = {} // everyone else's spell in progress, by their id as you see them
   private bots: Record<Fid, BotInfo> = {} // Duo Tower: the pair, as the server runs them
@@ -321,6 +325,9 @@ export class OnlineArena implements Arena {
         if (m.d.over === 'player' && this.info.duo && this.info.phase === 'fighting') saveDuoProgress(this.info.duo.floor)
         if (m.d.over) this.info = { ...this.info, phase: 'over' }
         return
+      case 'pulled':
+        this.myPullAt = performance.now()
+        return
       case 'opp':
         return this.onOpp(m.from, m.ev)
       case 'away':
@@ -404,10 +411,11 @@ export class OnlineArena implements Arena {
     const t = this.frozenAt ?? performance.now()
     const out: CombatView = { ...this.view }
     for (const [k, r] of Object.entries(this.ends)) out[k as (typeof COUNTDOWNS)[number]] = Object.fromEntries(Object.entries(r).map(([id, end]) => [id, end ? Math.max(0, Math.round(end - t)) : 0]))
-    // Weakened elements' power now, in % (as Combat.view gives it): it climbs back as the stacks fade.
+    // Weakened elements' power now, in % (as Combat.view gives it): it climbs back over time.
     if (this.powerEnds) {
-      const pct = (end: number) => Math.floor(Math.max(POWER_FLOOR, 1 - (POWER_STEP * Math.max(0, end - t)) / POWER_DECAY_MS) * 100)
-      out.power = Object.fromEntries(Object.entries(this.powerEnds).map(([id, r]) => [id, Object.fromEntries(Object.entries(r).map(([el, end]) => [el, pct(end)] as const).filter(([, p]) => p < 100))]))
+      // Grounded: recovery is stopped until it ends, so the power holds still until then.
+      const pct = (end: number, id: Fid) => Math.floor(Math.max(POWER_FLOOR, 1 - (POWER_STEP * Math.max(0, end - Math.max(t, this.ends.grounded?.[id] ?? 0))) / POWER_DECAY_MS) * 100)
+      out.power = Object.fromEntries(Object.entries(this.powerEnds).map(([id, r]) => [id, Object.fromEntries(Object.entries(r).map(([el, end]) => [el, pct(end, id)] as const).filter(([, p]) => p < 100))]))
     }
     return out
   }
@@ -462,8 +470,14 @@ export class OnlineArena implements Arena {
   pull() {
     this.send({ t: 'pull' })
   }
-  push(heldMs = 0) {
-    this.send(heldMs ? { t: 'push', held: Math.round(heldMs) } : { t: 'push' })
+  /** The hold isn't sent: the server times a Lob itself (from its 'pulled' reply). */
+  push() {
+    this.myPullAt = null
+    this.send({ t: 'push' })
+  }
+  /** When your Lob's hold ring starts: once the server confirmed the pull (null = not pulling). */
+  pullStart(): number | null {
+    return this.myPullAt
   }
   /** Team fights: who your next throw goes to (sent only when it changes). */
   aim(target: Fid | null) {
@@ -491,9 +505,10 @@ export class OnlineArena implements Arena {
       if (o?.phase === 'ready' && !this.view.ready[id]) this.casts[id] = null
       else if (o?.phase === 'charge' && !this.view.charge[id]) this.casts[id] = null
     }
-    // A super's pull back: how far along (their pull was timed from when the server relayed it).
+    if (!this.view.ready.player) this.myPullAt = null // the spell went (thrown, faded, knocked off): no hold
+    // A Lob's pull back: how far along (their pull was timed from when the server relayed it).
     const now = performance.now()
-    const live = Object.fromEntries(Object.entries(this.casts).map(([id, c]) => [id, c?.pullAt !== undefined ? { ...c, pull: Math.min(1, (now - c.pullAt) / SUPER_PULL_MS) } : c]))
+    const live = Object.fromEntries(Object.entries(this.casts).map(([id, c]) => [id, c?.pullAt !== undefined ? { ...c, pull: Math.min(1, (now - c.pullAt) / LOB_PULL_MS) } : c]))
     const casts = { ...live, ...this.botCasts() }
     return { ...this.viewNow(), casts, enemyCast: casts.enemy ?? null, conn: this.conn, bots: this.bots, names: this.names, running: this.info.phase === 'fighting' }
   }

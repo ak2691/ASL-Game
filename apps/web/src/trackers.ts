@@ -15,9 +15,10 @@ export interface Handed {
   score: number
 }
 
-const TASKS_WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
-const TASKS_MODEL =
-  'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
+// Self-hosted (public/mediapipe) so no third party sees players' IPs. The wasm folder is named by the
+// @mediapipe/tasks-vision version: when upgrading the package, copy its wasm/ into a new folder and change it here.
+const TASKS_WASM = `${import.meta.env.BASE_URL}mediapipe/0.10.14`
+const TASKS_MODEL = `${import.meta.env.BASE_URL}mediapipe/hand_landmarker-f16-v1.task`
 
 async function createNewTracker(numHands: number): Promise<HandTracker> {
   const fileset = await FilesetResolver.forVisionTasks(TASKS_WASM)
