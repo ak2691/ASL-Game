@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { COMBOS_ON, COMBO_SHAPE, COUNTER, FORMS, SIGNATURE, chargeInfo, signsFor, spellName } from './spells'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
 import type { Snapshot } from './battle'
-import { AEGIS_HP, AEGIS_RETURN, COUNTER_CUTOFF, COUNTER_DRAIN, DOOM_DMG, GROUNDED_MS, MAGMA, REGEN, SHROUD_MS, SUNFIRE, THERMAL, COUNTER_SILENCE_MS, DOOM_MS, GLACIER_MS, PARRY_MISS_MS, PARRY_WINDOWS, POWER_DECAY_MS, POWER_FLOOR, POWER_STEP, GRAVE, PLASMA, LOB_PULL_MS, LOB_MIN_MS, LOB_FLY, LOB_PARRY_MS, STORM, STEAM_SOAK, TIDAL_WASH_CUTOFF, TWILIGHT_EXPOSE, TWILIGHT_GUARD, TWILIGHT_MS, BLESS, SOAK } from './combat'
+import { EXECUTE, AEGIS_HP, AEGIS_RETURN, COUNTER_CUTOFF, COUNTER_DRAIN, DOOM_DMG, GROUNDED_MS, MAGMA, REGEN, SHROUD_MS, SUNFIRE, THERMAL, COUNTER_SILENCE_MS, DOOM_MS, GLACIER_MS, PARRY_MISS_MS, PARRY_WINDOWS, POWER_DECAY_MS, POWER_FLOOR, POWER_STEP, GRAVE, PLASMA, LOB_PULL_MS, LOB_MIN_MS, LOB_FLY, LOB_PARRY_MS, STORM, STEAM_SOAK, TIDAL_WASH_CUTOFF, TWILIGHT_EXPOSE, TWILIGHT_GUARD, TWILIGHT_MS, BLESS, SOAK } from './combat'
 import type { Hand } from './recognition'
 import { IconLegend } from './effects'
 import { LEGEND_HAND, type RowIcon } from './statusIcons'
@@ -116,14 +116,15 @@ const END: { title: string; points: string[]; try?: TryKind; icons?: RowIcon[] }
     ],
   },
   {
-    title: 'Lob',
+    title: 'Slow spell',
     try: 'lob',
     points: [
       'With a heavy or bigger attack ready, pull your hand back, hold, then push.',
-      `Hold ${secs(LOB_MIN_MS)} to ${secs(LOB_PULL_MS)}. The longer you hold, the slower it flies: up to ${LOB_FLY}× slower.`,
-      'Same damage. Use it to land two spells at once.',
-      `Easier to parry: up to +${LOB_PARRY_MS} ms.`,
-      "Can't lob: lights, counterspells, Angelic spells, Shroud, Twilight or Glacier.",
+      `Hold ${secs(LOB_MIN_MS)} to ${secs(LOB_PULL_MS)}. The longer you hold, the slower it flies: up to ${LOB_FLY}× slower. A ring fills on your hand.`,
+      'Same damage. It lets you choose when it lands: after your next spell, or off the timing they parry on.',
+      `For example: throw a slow Execute, then an Earth light. The light lands first and grounds them, which counts as a curse, so Execute hits for ${EXECUTE.cursed} instead of ${EXECUTE.base}.`,
+      `Your opponent sees the same ring on your drawing. Easier to parry: up to +${LOB_PARRY_MS} ms.`,
+      "Can't slow: lights, counterspells, Angelic spells, Shroud, Twilight or Glacier.",
     ],
   },
   {
@@ -131,7 +132,8 @@ const END: { title: string; points: string[]; try?: TryKind; icons?: RowIcon[] }
     try: 'parry',
     points: [
       `Push both hands quickly at the camera just before a hit: ${PARRY_WINDOWS.light} ms for lights, ${PARRY_WINDOWS.heavy} for heavies, ${PARRY_WINDOWS.signature} for signatures, ${PARRY_WINDOWS.combo} for combos. The ring shows when.`,
-      'It flies back at them.',
+      'Parried: it flies back at them.',
+      'Spells landing together are all caught by one push: a Double parry.',
       `Miss: no throws or parries for ${secs(PARRY_MISS_MS)}.`,
     ],
   },
@@ -300,7 +302,7 @@ export function Tutorial({ notes, onHome, drawHand, onTry }: { notes: Snapshot['
                   ? lastLob === null
                     ? 'Ready a heavy, pull back, hold, push'
                     : lastLob
-                      ? `Lobbed: ${(1 + (LOB_FLY - 1) * lastLob).toFixed(1)}× slower`
+                      ? `${(1 + (LOB_FLY - 1) * lastLob).toFixed(1)}× slower`
                       : 'Plain throw: hold the pull longer'
                   : 'Aim at a dummy'}
           </b>

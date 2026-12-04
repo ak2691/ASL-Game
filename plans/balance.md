@@ -677,3 +677,7 @@ small alone (~9% per element per heavy) but stacks with Plasma; watch Plasma -> 
 - They won't recast Aegis while one is up, even when it's full.
 - Lob, Grounded, counter cost and drain need no bot code: bots already lob by `lobPct` and pick elements by `powerOf`, which includes Grounded and drain.
 - Headless check (30 games each, player throwing Earth heavies): cleric, tide and ascendant release almost every Aegis that stored anything, avg ~11 back; 0–1 lost to fading.
+
+## Dec 3: Lob renamed Slow spell (player-facing)
+- Text only; code keeps `lob` names. No damage buff: its value is breaking parry rhythm and staggering two hits so one parry cannot catch both (a second parry right after is at 70% parry power, 30% leaks).
+- Opponent sees a hold ring on the drawing while you hold.

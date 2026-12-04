@@ -123,7 +123,7 @@ function FlyingBolt({ b, team }: { b: Bolt; team: boolean }) {
   }, [team, b.by, b.to])
   const aside = path && b.to !== 'player' && b.by !== 'player' // not yours, not at you: smaller, out of the way
   return (
-    <div ref={ref} className={`bolt from-${b.from} ${b.kind} tier-${b.tier} ${b.charged ? 'charged' : ''} el-${b.el} ${path ? 'path' : ''} ${aside ? 'aside' : ''}`} style={{ color: b.color, '--fly': `${b.fly}ms`, animationDelay: `-${since}ms`, ...path } as Vars}>
+    <div ref={ref} className={`bolt from-${b.from} ${b.kind} tier-${b.tier} el-${b.el} ${path ? 'path' : ''} ${aside ? 'aside' : ''}`} style={{ color: b.color, '--fly': `${b.fly}ms`, animationDelay: `-${since}ms`, ...path } as Vars}>
       <Projectile b={b} />
     </div>
   )
@@ -581,11 +581,11 @@ function Impact({ b, landed = false }: { b: Bolt; landed?: boolean }) {
   if (b.kind !== 'counter') special(b, r, parts, delay)
 
   return (
-    // A Lob lands: "Lobbed" before its name; the name and flash grow with how full it was (--k).
-    <div className={`impact ${b.kind} tier-${b.tier} ${b.lobK ? 'super' : ''}`} style={{ color: b.color, '--d': d(), '--fly': d(), '--k': b.lobK ?? 0 } as Vars}>
+    // A Lob lands: "Slow" before its name, same size as a normal hit (Dec 3).
+    <div className={`impact ${b.kind} tier-${b.tier}`} style={{ color: b.color, '--d': d(), '--fly': d() } as Vars}>
       <div className="impact-flash" />
       {parts}
-      <span className="impact-name">{b.kind === 'counter' ? 'Countered!' : b.lobK ? `Lobbed ${b.name}` : b.name}</span>
+      <span className="impact-name">{b.kind === 'counter' ? 'Countered!' : b.lobK ? `Slow ${b.name}` : b.name}</span>
     </div>
   )
 }

@@ -940,6 +940,9 @@ export class Combat {
     const parryPower = this.powerOf(side, PARRY_POWER, now)
     this.loss[side][PARRY_POWER] = { n: Math.min(POWER_MAX_STEPS, this.lossOf(side, PARRY_POWER, now) + 1), at: now }
     let result: 'reflected' | 'ended' = 'ended'
+    // Dec 3: one push caught more than one spell: a single callout instead of stacked "Parried!"s.
+    const multi = caught.length > 1
+    if (multi) this.float(side, caught.length === 2 ? 'Double parry!' : `${caught.length}× parry!`, '#ffffff', now)
     for (const f of caught) {
       this.flying = this.flying.filter((x) => x !== f)
       f.bolt.kind = 'missed'
@@ -962,8 +965,8 @@ export class Combat {
       back.fly = Math.round(back.fly / REFLECT_SPEED)
       back.parryMs = PARRY_WINDOW_MS
       this.flying.push({ caster: side, target: f.caster, el: f.el, shape: f.shape, landAt: now + back.fly, bolt: back, power, castPower: f.castPower, reflects: reflects + 1, burst: f.burst })
-      this.float(side, 'Reflected!', '#ffffff', now)
-      this.note(side, 'Reflected!', `${f.bolt.name} sent back at ${Math.round(power * 100)}%${parryPower < 1 ? `, ${Math.round((1 - parryPower) * 100)}% got through` : ''}`, '#ffffff', true, now)
+      if (!multi) this.float(side, 'Parried!', '#ffffff', now)
+      this.note(side, 'Parried!', `${f.bolt.name} sent back at ${Math.round(power * 100)}%${parryPower < 1 ? `, ${Math.round((1 - parryPower) * 100)}% got through` : ''}`, '#ffffff', true, now)
       result = 'reflected'
     }
     this.stats[side].parries++

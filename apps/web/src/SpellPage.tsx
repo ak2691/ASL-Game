@@ -111,7 +111,7 @@ const PARRY_COOLDOWN_MS = 500
 const parryPendingGrowth = () => 1 + (getPushGrowth() - 1) / 2
 const MIN_STROKE_PALMS = 0.8 // shorter strokes fizzle (too short to be a shape). Was 1.2: lines (one segment) had to be far bigger than a W
 const NOISE_STROKE_PALMS = 0.5 // shorter still = just settling the hand, ignored (no fizzle)
-const PARRY_FLASH_MS = 800 // "Reflected" / "Destroyed" stays on your hand this long
+const PARRY_FLASH_MS = 800 // "Parried" / "Double parry" / "Destroyed" stays on your hand this long
 const DROPOUT_MS = 150
 const REHOLD_MS = 100 // ...or keep holding it this long after the throw (charges again without letting go). Was 400; a whiffed interrupt now carries the spam cost
 const PREDICT_MS = 400 // how long a just-signed charge shows before the fight must confirm it
@@ -428,8 +428,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
       // What the fight says your casting did (parry results go on your hand).
       const fresh = snap.notes.filter((n) => n.side === 'player' && !seenNotes.current.has(n.id))
       if (redraw) seenNotes.current = new Set(snap.notes.map((n) => n.id)) // between menu redraws, notes wait
-      const pr = fresh.find((n) => n.name === 'Reflected!' || n.name === 'Destroyed!')
-      if (pr && redraw) parryFlash.current = { text: pr.name.slice(0, -1), t }
+      const caught = fresh.filter((n) => n.name === 'Parried!' || n.name === 'Destroyed!')
+      if (caught.length && redraw) parryFlash.current = { text: caught.length > 1 ? (caught.length === 2 ? 'Double parry' : `${caught.length}× parry`) : caught[0].name.slice(0, -1), t }
       const pm = fresh.find((n) => n.name === 'Parry missed')
       if (pm && redraw) parryMiss.current = pm.detail.startsWith('Too ') ? pm.detail.split(',')[0] : null
       if (!redraw) return
@@ -854,7 +854,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
                 ctx.restore()
               }
             }
-            // A parry just landed: "Reflected" or "Destroyed" on the hand, where you're looking.
+            // A parry just landed: "Parried", "Double parry" or "Destroyed" on the hand, where you're looking.
             const pf = parryFlash.current
             const flash = !dim && pf && now - pf.t < PARRY_FLASH_MS ? pf.text : null
             if (flash) {
@@ -1098,7 +1098,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
               ctx.shadowColor = chargeInfo(myReady.el).color
               ctx.shadowBlur = 40
               ctx.beginPath()
-              ctx.arc(cx, cy, (charged ? 0.12 : 0.08) * W, 0, 2 * Math.PI)
+              ctx.arc(cx, cy, 0.08 * W, 0, 2 * Math.PI)
               ctx.fill()
               ctx.shadowBlur = 0
               ctx.globalAlpha = 1
@@ -1804,8 +1804,6 @@ const ZOOM_MAX = 2.5
 const ZOOM_FILL = 0.75 // a zoomed drawing fills this much of the visible area
 /** fit (Nov 28, the phone teammate panel): show the whole drawing, scaled to fill the box, however wide or short
  *  the box is (never cropped), whatever the Drawing zoom setting. */
-/** Lob tell: sparks streaming into the opponent's drawing from all around (angle, start delay). */
-const GATHER_SPARKS = Array.from({ length: 12 }, (_, i) => ({ a: (i * 360) / 12 + (i % 2) * 9, d: ((i * 7) % 5) * 0.11 }))
 function EnemyCanvas({ cast, zoom = false, fit = false }: { cast: Snapshot['enemyCast']; zoom?: boolean; fit?: boolean }) {
   const fw = FRAME_H * (cast?.view.aspect ?? 16 / 9)
   const pts = cast?.points ?? []
@@ -1839,11 +1837,10 @@ function EnemyCanvas({ cast, zoom = false, fit = false }: { cast: Snapshot['enem
         </g>
       </svg>
       {cast?.pull !== undefined && (
-        <div className="gather" aria-hidden>
-          {GATHER_SPARKS.map((s, i) => (
-            <i key={i} style={{ '--a': `${s.a}deg`, '--d': `${s.d}s` } as React.CSSProperties} />
-          ))}
-        </div>
+        // Lob tell (Dec 3): the same hold ring you see on your own hand. Faint until it counts, white when full.
+        <svg className={`pull-ring ${cast.pull >= 1 ? 'full' : cast.pull * LOB_PULL_MS >= LOB_MIN_MS ? 'on' : ''}`} viewBox="0 0 100 100" aria-hidden>
+          <circle cx="50" cy="50" r="44" pathLength={1} strokeDasharray={`${cast.pull} 1`} />
+        </svg>
       )}
     </div>
   )
@@ -2328,10 +2325,10 @@ const DummyMenu = memo(function DummyMenu(props: { twoFoes: boolean; setTwoFoes:
           </StepRow>
           <StepRow label="Rest" value={pace.gapMs} min={GAP_MS.min} max={GAP_MS.max} step={250} show={gap(pace.gapMs)} lo="Relentless" hi="Relaxed" onChange={(v) => setPace({ ...pace, gapMs: v })} />
           <StepRow label="Parry chance" value={pace.parryPct} min={0} max={100} step={5} show={`${pace.parryPct}%`} lo="Never" hi="Always" onChange={(v) => setPace({ ...pace, parryPct: v })} />
-          <StepRow label="Lobs" value={pace.pullPct ?? 0} min={0} max={100} step={5} show={`${pace.pullPct ?? 0}%`} lo="Never" hi="Always" onChange={(v) => setPace({ ...pace, pullPct: v })} />
+          <StepRow label="Slow spells" value={pace.pullPct ?? 0} min={0} max={100} step={5} show={`${pace.pullPct ?? 0}%`} lo="Never" hi="Always" onChange={(v) => setPace({ ...pace, pullPct: v })} />
           {(pace.pullPct ?? 0) > 0 && (
             // Lob hold: Random (the far left) or a fixed hold for every Lob, to drill one speed.
-            <StepRow label="Lob hold" value={pace.pullMs || LOB_MIN_MS - 50} min={LOB_MIN_MS - 50} max={LOB_PULL_MS} step={50} show={pace.pullMs ? `${pace.pullMs / 1000} s` : 'Random'} lo="Random" hi={`${LOB_PULL_MS / 1000} s`} onChange={(v) => setPace({ ...pace, pullMs: v < LOB_MIN_MS ? 0 : v })} />
+            <StepRow label="Slow hold" value={pace.pullMs || LOB_MIN_MS - 50} min={LOB_MIN_MS - 50} max={LOB_PULL_MS} step={50} show={pace.pullMs ? `${pace.pullMs / 1000} s` : 'Random'} lo="Random" hi={`${LOB_PULL_MS / 1000} s`} onChange={(v) => setPace({ ...pace, pullMs: v < LOB_MIN_MS ? 0 : v })} />
           )}
         </div>
         <h3 className="dm-section">Help</h3>

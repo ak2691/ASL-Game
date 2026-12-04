@@ -168,9 +168,6 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .bolt.tier-light { --size: clamp(130px, 27vmin, 260px); }
 .bolt.tier-heavy { --size: clamp(180px, 38vmin, 380px); }
 .bolt.tier-signature { --size: clamp(220px, 42vmin, 440px); }
-/* Lob (pulled back before the throw): bigger, so its slow flight reads */
-.bolt.tier-heavy.charged { --size: clamp(230px, 48vmin, 480px); }
-.bolt.tier-signature.charged { --size: clamp(270px, 52vmin, 540px); }
 .bolt.from-enemy .projectile { transform: scaleX(-1); }
 .bolt .spin { transform-origin: 50px 50px; animation: proj-spin 500ms linear infinite; }
 @keyframes proj-spin { to { transform: rotate(360deg); } }
@@ -212,11 +209,6 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .tier-signature .impact-name { font-size: clamp(18px, 6cqw, 44px); animation-duration: 1500ms; }
 @keyframes slam { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1.8); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.95); } }
 .impact.heal .impact-name { animation-name: heal-rise; }
-/* A Lob landing: its name and flash grow with how full the hold was (--k, 1/4 to 1). */
-/* Font size, not scale: a scale on top of the name's centering transform pushed it off center. */
-.tier-heavy.super .impact-name { font-size: calc(clamp(15px, 4.5cqw, 30px) * (1.1 + 0.6 * var(--k))); }
-.tier-signature.super .impact-name { font-size: calc(clamp(18px, 6cqw, 44px) * (1.1 + 0.6 * var(--k))); }
-.impact.super .impact-flash { --peak: calc(0.4 + 0.4 * var(--k)); }
 @keyframes heal-rise { 0% { opacity: 0; transform: translate(-50%, -20%); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -120%); } }
 .impact.heal .impact-flash { background: radial-gradient(circle at 50% 100%, currentColor, transparent 65%); }
 
@@ -238,7 +230,7 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .impact .lflash { position: absolute; inset: 0; background: #fffbe0; opacity: 0; animation: lflash var(--t) steps(4); }
 @keyframes lflash { 0% { opacity: 0.75; } 40% { opacity: 0.1; } 60% { opacity: 0.55; } 100% { opacity: 0; } }
 .impact .crack { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; animation: fade-out var(--t) steps(3); }
-.crack polyline { fill: none; stroke: #fffbe0; vector-effect: non-scaling-stroke; stroke-width: 7px; filter: drop-shadow(0 0 8px #ffe14d) drop-shadow(0 0 18px #ffe14d); }
+.crack polyline { fill: none; stroke: #fffbe0; stroke-width: 7px; filter: drop-shadow(0 0 8px #ffe14d) drop-shadow(0 0 18px #ffe14d); }
 .impact.fizzle .impact-name { font-size: clamp(18px, 6cqw, 40px); animation: fizzle 0.8s ease-out; }
 @keyframes fizzle { 0% { opacity: 1; filter: blur(0); } 100% { opacity: 0; filter: blur(6px); transform: translate(-50%, -50%) scale(1.3); } }
 
@@ -251,13 +243,13 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .sig-dark { position: absolute; inset: 0; background: rgba(10, 10, 30, 0.6); opacity: 0; animation: dark 900ms ease-out; }
 @keyframes dark { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
 .sig-bolt { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; animation: lflash 700ms steps(5); }
-.sig-bolt polyline { fill: none; stroke: #fffbe0; stroke-width: 26px; vector-effect: non-scaling-stroke; stroke-linejoin: bevel; filter: drop-shadow(0 0 14px #ffe14d) drop-shadow(0 0 30px #ffe14d); }
+.sig-bolt polyline { fill: none; stroke: #fffbe0; stroke-width: 26px; stroke-linejoin: bevel; filter: drop-shadow(0 0 14px #ffe14d) drop-shadow(0 0 30px #ffe14d); }
 .sig-crack { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; animation: fade-out 1600ms ease-in; }
-.sig-crack polyline { fill: none; stroke: #2a1a0c; stroke-width: 6px; vector-effect: non-scaling-stroke; stroke-dasharray: 200; stroke-dashoffset: 200; filter: drop-shadow(0 0 3px #b58a4c); animation: crack-grow 400ms ease-out forwards; animation-delay: calc(var(--d) + var(--d2, 0ms)) !important; }
+.sig-crack polyline { fill: none; stroke: #2a1a0c; stroke-width: 6px; stroke-dasharray: 200; stroke-dashoffset: 200; filter: drop-shadow(0 0 3px #b58a4c); animation: crack-grow 400ms ease-out forwards; animation-delay: calc(var(--d) + var(--d2, 0ms)) !important; }
 @keyframes crack-grow { to { stroke-dashoffset: 0; } }
 .sig-wave { position: absolute; inset: 0; opacity: 0; animation: wave-sweep 1100ms ease-out; }
 .sig-wave svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.sig-wave path { fill: rgba(61, 139, 255, 0.55); stroke: #cfe6ff; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.sig-wave path { fill: rgba(61, 139, 255, 0.55); stroke: #cfe6ff; stroke-width: 1.2; }
 .sig-wave.from-left { --wx: -110%; }
 .sig-wave.from-right { --wx: 110%; }
 @keyframes wave-sweep { 0% { opacity: 1; transform: translateX(var(--wx)); } 55% { opacity: 1; transform: translateX(0); } 100% { opacity: 0; transform: translateX(calc(var(--wx) * -0.4)) translateY(20%); } }
@@ -385,18 +377,14 @@ footer { display: flex; gap: 24px; color: var(--sub); flex-wrap: wrap; }
 .enemy-canvas.ready .enemy-stroke { animation: enemy-ready 0.25s ease-in-out infinite alternate; }
 @keyframes enemy-ready { to { opacity: 0.55; } }
 .duel .enemy-canvas.ready { animation: none; }
-/* Lob tell (pulling back): sparks of the spell's color stream into the drawing, denser and brighter as the
-   pull goes on, and the drawing glows harder. Transforms and opacity only (smooth over a running arena). */
-.gather { position: absolute; inset: 0; pointer-events: none; container-type: size; opacity: calc(0.35 + 0.65 * var(--pull)); }
-.gather i { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%;
-  background: #fff; box-shadow: 0 0 8px 3px currentColor, 0 0 18px 6px currentColor; opacity: 0;
-  animation: gather 0.55s cubic-bezier(0.5, 0, 0.9, 0.6) infinite; animation-delay: var(--d); will-change: transform, opacity; }
-@keyframes gather {
-  from { transform: rotate(var(--a)) translateX(46cqmin) scale(1.3); opacity: 0; }
-  25% { opacity: 1; }
-  to { transform: rotate(var(--a)) translateX(4cqmin) scale(0.3); opacity: 0.2; }
-}
-.enemy-canvas.pulling .enemy-stroke { animation: none; opacity: 1; filter: drop-shadow(0 0 calc(12px + 18px * var(--pull)) currentColor); }
+/* Lob tell (pulling back): the drawing stays up and a hold ring fills around it, like the one on your own hand. */
+/* Kept clear of the name/health bar on top and the button bar below; the circle fits the smaller side, centered. */
+.pull-ring { position: absolute; left: 6%; top: 60px; width: 88%; height: calc(100% - 116px); pointer-events: none; overflow: visible; }
+.pull-ring circle { transform: rotate(-90deg); transform-origin: 50px 50px; }
+.pull-ring circle { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 3; stroke-linecap: round; }
+.pull-ring.on circle { stroke: currentColor; }
+.pull-ring.full circle { stroke: #fff; }
+.enemy-canvas.pulling .enemy-stroke { animation: none; opacity: 1; }
 .leave-title { font-size: 1.3rem; text-align: center; } .leave-text { margin: 0; color: var(--sub); text-align: center; }
 .home-privacy { max-width: 340px; margin: 18px 0 0; color: var(--sub); font-size: 14px; text-align: center; line-height: 1.5; }
 .home-privacy a { color: var(--main); }
@@ -518,7 +506,7 @@ html[data-theme] .home .corner-icons .icon-btn, .home .corner-icons .icon-btn { 
 /* Earthquake: a crack runs along the bottom from the caster's half to the target's during the flight. */
 .quake-run { position: absolute; left: 22%; width: 56%; top: var(--row); height: 7%; margin-top: -3.5%; overflow: visible; pointer-events: none; }
 .quake-run { clip-path: inset(-50% 100% -50% 0); animation: quake-run var(--fly) linear forwards, fade-out 500ms ease-in var(--fly) forwards; }
-.quake-run polyline { fill: none; stroke: #140b04; stroke-width: 13px; vector-effect: non-scaling-stroke; stroke-linejoin: bevel; }
+.quake-run polyline { fill: none; stroke: #140b04; stroke-width: 13px; stroke-linejoin: bevel; }
 .quake-run polyline.glow { stroke: #ffc070; stroke-width: 28px; opacity: 0.7; }
 .quake-1v1.from-enemy .quake-run { transform: scaleX(-1); }
 @keyframes quake-run { to { clip-path: inset(-50% 0 -50% 0); } }
@@ -539,7 +527,7 @@ html[data-theme] button.cta.is-ready:hover, button.cta.is-ready:hover { backgrou
 .team-card.foe { flex: 1 1 0; background: radial-gradient(ellipse at center, var(--sub-alt), var(--bg) 75%); transition: box-shadow 0.15s; }
 .team-card.foe .side-hud { padding-left: 10px; padding-right: 10px; } /* same top as your HUD, so the health bars line up */
 /* Small panels stay readable: the stroke keeps its on-screen width however small the panel. */
-.team-card .enemy-stroke { vector-effect: non-scaling-stroke; stroke-width: 9px; }
+.team-card .enemy-stroke { stroke-width: 9px; }
 .team-card.foe { container-type: inline-size; }
 .team-card.targeted { box-shadow: inset 0 0 0 4px var(--aim, var(--you)), inset 0 0 40px color-mix(in srgb, var(--aim, var(--you)) 45%, transparent); }
 .team-card.out { filter: grayscale(1); }
@@ -595,7 +583,7 @@ html[data-theme] .tut-head .tut-title.long { font-size: 22px; }
   background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(160, 196, 255, 0.35) 14px 15px); background-size: 200px 200px; animation: rain-move 400ms linear infinite; }
 @keyframes rain-move { to { transform: translate(-40px, 200px); } }
 .st-storm svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.st-storm polyline { fill: none; stroke: #fff; stroke-width: 1.2; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 6px #9fb0ff); stroke-width: 4px; }
+.st-storm polyline { fill: none; stroke: #fff; stroke-width: 1.2; filter: drop-shadow(0 0 6px #9fb0ff); stroke-width: 4px; }
 .st-storm.on { box-shadow: inset 0 0 80px rgba(160, 190, 255, 0.5); }
 .room-teams { display: flex; gap: 10px; flex-wrap: wrap; }
 .room-team { min-width: 210px; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: 12px; background: var(--sub-alt); border-top: 4px solid var(--you); }
@@ -1413,7 +1401,7 @@ html[data-theme] .speed-pop-step > button { width: 48px; min-width: 0; height: 4
 html[data-theme] .speed-pop-actions button { flex: 1; width: auto; min-width: 0; }
 /* 2v2 cards: a small drawing eases in to a readable size (EnemyCanvas zoom). */
 .enemy-zoom { transform-box: view-box; transform-origin: 0 0; transition: transform 0.3s ease-out; }
-.team-card .enemy-zoom path { vector-effect: non-scaling-stroke; }
+.team-card .enemy-zoom path { }
 /* Spellbook chapter tabs (Nov 26): on a phone they scroll sideways; faded edges show there's more, and the
    open chapter's tab slides to the middle (Spellbook.tsx). Centered only when they all fit. */
 .book-ribbons { position: relative; -webkit-mask: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent); mask: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent); padding-left: 14px; padding-right: 14px; }
@@ -1765,7 +1753,7 @@ html[data-theme] .room-seat-name, .room-seat-name { overflow: hidden; }
 .am-view { position: relative; height: calc(var(--ally-h, 72px) * 1.3); margin-top: 4px; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--sub-alt) 70%, transparent); }
 .am-view .enemy-canvas { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; border-radius: 0; }
 .am-view .enemy-canvas svg { width: 100%; height: 100%; display: block; }
-.am-view .enemy-canvas path { vector-effect: non-scaling-stroke; stroke-width: 4px; }
+.am-view .enemy-canvas path { stroke-width: 4px; }
 .am-cast { position: absolute; left: 6px; bottom: 3px; z-index: 1; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-family: var(--title, inherit); font-size: 15px; -webkit-text-stroke: 3px #15132e; paint-order: stroke fill; }
 .am-cast small { color: #fffaf0; font-size: 12px; }
