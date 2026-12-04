@@ -670,3 +670,10 @@ push to send 80% back, Unholy counterspell shatters it onto the holder, stores n
 Check vs the rest: Lob is pure timing, so supers' old +50% damage is gone (fights a little longer). Grounded is
 small alone (~9% per element per heavy) but stacks with Plasma; watch Plasma -> Earth -> Glacier. Aegis full swing
 ~45 avoided + 36 back for one slow cast, vs a signature ~30-40: fair given the shatter risk. Bots not retuned.
+
+## Dec 3: bots retuned for the new rules
+- Bots release their own Aegis with an empty push: low-smart bots at the first stored hit, smart ones at 20+ or just before it fades (they release even mid-draw).
+- Your Aegis: smart bots (0.3+) hold their next cast to let it fade instead of feeding it; otherwise a light feeds it the least.
+- They won't recast Aegis while one is up, even when it's full.
+- Lob, Grounded, counter cost and drain need no bot code: bots already lob by `lobPct` and pick elements by `powerOf`, which includes Grounded and drain.
+- Headless check (30 games each, player throwing Earth heavies): cleric, tide and ascendant release almost every Aegis that stored anything, avg ~11 back; 0–1 lost to fading.

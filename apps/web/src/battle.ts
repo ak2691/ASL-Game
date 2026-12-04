@@ -418,7 +418,7 @@ export class PracticeArena implements Arena {
   private lastHeal = -Infinity
   private playerCharge: { el: string; since: number; rollAt: number; rolls?: number; aegisRolled?: boolean; blindRolled?: boolean; drawRolled?: boolean; countered?: boolean; pulled?: boolean } | null = null
   private followBig = false // its Shroud just landed: the next spell leans big (you can't see it coming)
-  private waitedArmor = 0 // when it last held back to let your armor drain (insane)
+  private waitedArmor = 0 // when it last held back to let your Aegis fade
   private reactAt: number | null = null // when it will start a counter against your charge
   private reactTo = ''
   private spam = false // the planned counter is against a spammed element
@@ -867,7 +867,7 @@ export class PracticeArena implements Arena {
     }
     // Steam fogged it: smart ones burn the misses off with quick lights instead of wasting a big spell.
     if (v.fogShots.enemy > 0 && s.smart >= 0.3 && Math.random() < lerp(0.3, 1, s.smart)) return this.cast(this.nextEl(), 'line', sp)
-    // Your armor is up: quick light hits wear it down faster than waiting on a big spell.
+    // Your Aegis is storing (Dec 3): if it can't wait it out, a light feeds it the least.
     if (v.shield.player > 0 && (!s.moves || s.moves.line) && Math.random() < lerp(0.1, 0.6, s.smart)) return this.cast(this.anyEl(), 'line', sp)
     // You're repeating yourself and getting away with it: throw something that stuns you or knocks
     // your charge off (more likely vs light attacks, which are too quick to counter).
@@ -1033,7 +1033,7 @@ export class PracticeArena implements Arena {
       // setup (Doom): its 30 lands as a direct hit, which armor can't stop from being a threat: better vs armor.
       : hasTag(m, 'setup') ? (armored ? lerp(1, 4, s.smart) : 1)
       : hasTag(m, 'stealth') ? (v.shroud.enemy > 0 ? 0 : 1)
-      : hasTag(m, 'shield') ? (v.shield.enemy > 0 ? 0 : 1)
+      : hasTag(m, 'shield') ? (v.aegisMs.enemy > 0 ? 0 : 1)
       : 1
     const opts: { w: number; v: [string, string] }[] = [...UNHOLY_SHAPES, ...ANGELIC_SHAPES]
       .filter((m) => !hasTag(m, 'selfHeal')) // heals come from healBelow
@@ -1350,12 +1350,23 @@ export class PracticeArena implements Arena {
     }
   }
 
+  /** Its own Aegis (Dec 3): releases what it stored with an empty push. Dumb bots fire at the first hit;
+   *  smart ones wait for more, but always before it fades. Never mid-throw (a readied spell would go instead). */
+  private releaseCheck(now: number, v: CombatView) {
+    const stored = v.aegisStored.enemy
+    if (!stored || v.ready.enemy) return
+    const fading = v.aegisMs.enemy < lerp(400, 1000, this.style.smart)
+    const e = this.enemy
+    if (e && now - e.start >= e.chargeMs && !(fading && this.style.smart >= 0.5)) return // drawing: its hands are busy (smart ones still save it)
+    if (stored >= lerp(1, 20, this.style.smart) || v.shield.enemy === 0 || fading) this.combat.push('enemy', now)
+  }
+
   /** You're winding up something big (drawing a while, or a heavy/signature readied): once per charge it
    *  may answer with Aegis, if it can finish before you'd throw (smarter levels judge that timing). */
   private aegisCheck(now: number, v: CombatView) {
     const s = this.style
     const pc = this.playerCharge
-    if (!this.magic.includes('aegis') || !pc || pc.aegisRolled || v.shroud.player > 0 || v.shield.enemy > 0 || pc.el === 'A') return
+    if (!this.magic.includes('aegis') || !pc || pc.aegisRolled || v.shroud.player > 0 || v.aegisMs.enemy > 0 || pc.el === 'A') return
     const r = v.ready.player
     const big = r ? r.shape !== 'line' && r.shape !== COUNTER : this.playerStrokeAt !== null && now - this.playerStrokeAt > 500
     if (!big) return
@@ -1537,10 +1548,11 @@ export class PracticeArena implements Arena {
         const v = this.combat.view(now)
         this.aegisCheck(now, v)
         this.breakGlacier(now, v)
-        // Insane: your armor is up and draining; sometimes it holds its next cast a moment to let it run down.
-        if (!this.enemy && now >= this.nextEnemyAt && v.shield.player > 15 && this.style.smart >= 1 && now - this.waitedArmor > 4000 && Math.random() < 0.3) {
+        this.releaseCheck(now, v)
+        // Your Aegis is storing (Dec 3): smarter bots hold their next cast to let it fade instead of feeding it.
+        if (!this.enemy && now >= this.nextEnemyAt && v.shield.player > 0 && v.aegisMs.player > 0 && this.style.smart >= 0.3 && now - this.waitedArmor > 6000 && Math.random() < lerp(0, 0.7, this.style.smart)) {
           this.waitedArmor = now
-          this.nextEnemyAt = now + 1000
+          this.nextEnemyAt = now + Math.min(v.aegisMs.player + 100, lerp(800, 2500, this.style.smart))
         }
         if (!this.enemy && v.doom.enemy > 0) this.nextEnemyAt = Math.min(this.nextEnemyAt, now) // doomed: hurry
         this.shapeshift(now)
