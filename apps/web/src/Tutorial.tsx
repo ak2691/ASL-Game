@@ -394,7 +394,10 @@ export function Tutorial({
           tryIt(tryOf(page))
         },
         onKeyDown: (e: React.KeyboardEvent) => {
-          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) (e.preventDefault(), tryIt(tryOf(page)))
+          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault()
+            tryIt(tryOf(page))
+          }
         },
       }
     : { className: 'tut-step' }

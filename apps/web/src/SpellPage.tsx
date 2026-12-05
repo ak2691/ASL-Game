@@ -1457,7 +1457,11 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   const showResult = !!result && (mode === 'practice' ? review && !countdownEnds && !waitCam : net && lobby?.phase === 'over' && goneAt !== overAt.current)
   {
     const st = matchStats.current
-    if (!fight.over && st.wasOver) (st.seen.clear(), (st.cast = 0), (st.parries = 0))
+    if (!fight.over && st.wasOver) {
+      st.seen.clear()
+      st.cast = 0
+      st.parries = 0
+    }
     st.wasOver = !!fight.over
     for (const b of fight.bolts)
       if (!st.seen.has(b.id)) {
