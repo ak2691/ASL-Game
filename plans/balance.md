@@ -681,3 +681,8 @@ small alone (~9% per element per heavy) but stacks with Plasma; watch Plasma -> 
 ## Dec 3: Lob renamed Slow spell (player-facing)
 - Text only; code keeps `lob` names. No damage buff: its value is breaking parry rhythm and staggering two hits so one parry cannot catch both (a second parry right after is at 70% parry power, 30% leaks).
 - Opponent sees a hold ring on the drawing while you hold.
+
+## Dec 4: only Unholy counterspells stop heals
+- Was: a full counterspell of any element stopped a Heal charge or a ticking Regen. Now Unholy only (U already beats A, so stopping a held Heal charge is unchanged for Unholy; the change is that other elements no longer end a Regen or catch a Heal).
+- Effect: Angelic sustain is harder to shut down; Unholy gains a clear job (anti-heal) alongside shattering Aegis. Watch: healer bots (cleric) and Regen-heavy players may stall longer; check if Regen needs a shorter duration.
+- Bots: when countering a heal they now always sign U (was their freshest element).

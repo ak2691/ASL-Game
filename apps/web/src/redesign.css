@@ -1,0 +1,145 @@
+/* Dec 4 redesign: shared look (approved mockups in public/mockup-*.html). Loaded last, so it wins over the themes.
+   Rules: no pills, no small letter-spaced caps, title font Barlow Condensed, body Rubik, flat fills with a lit top edge. */
+:root {
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --panel: #15161d;
+  --panel2: #1b1d27;
+  --row: #252836;
+  --line: #25262f;
+  --ink: #e8e6f0;
+  --ink2: #a9a7b6;
+  --title: 'Barlow Condensed', 'Rubik', sans-serif;
+}
+
+/* ---------- Backdrop: element photo, dimmed, with motes. Hidden in the arena and on Privacy. ---------- */
+html[data-theme] .home-backdrop, .home-backdrop { display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background: #0c0d12; }
+html[data-theme] body:has(.duel-page):not(.page-leaving) .home-backdrop,
+html[data-theme] body:has(.privacy-page) .home-backdrop { display: none; }
+html[data-theme] body:has(.info-page:not(.in-match)) .home-backdrop::after { content: none; }
+.home-backdrop .bdp { position: absolute; inset: 0; background: center / cover no-repeat;
+  filter: brightness(var(--br, .3)) saturate(.75) contrast(1.05) blur(.5px); transform: scale(1.03); }
+.home-backdrop .bdp-tint { position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(10, 11, 18, .7) 0%, rgba(10, 11, 18, .3) 55%, rgba(10, 11, 18, .1) 100%), rgba(20, 24, 50, .2); }
+.home-backdrop .mote { position: absolute; border-radius: 50%; background: var(--p); box-shadow: 0 0 6px var(--p); opacity: 0;
+  animation: mote var(--t) linear infinite; animation-delay: var(--d); }
+@keyframes mote { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .8; } 85% { opacity: .6; } 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+
+/* ---------- Transitions (mockup-transitions): 180 ms in from the right, blocks staggered; press .97 ---------- */
+@keyframes rd-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes rd-out { to { opacity: 0; transform: translateX(-28px); } }
+html[data-theme] .home2 > *, .home2 > * { animation: rd-in 180ms var(--ease) backwards; }
+.home2 .band { animation: rd-in 180ms var(--ease) backwards; }
+.home2 .band:nth-child(2) { animation-delay: 30ms; } .home2 .band:nth-child(3) { animation-delay: 60ms; }
+.home2 .band:nth-child(4) { animation-delay: 90ms; } .home2 .band:nth-child(5) { animation-delay: 120ms; }
+body.page-leaving .home2 .band, body.page-leaving .home2 > * { animation: rd-out 160ms var(--ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  .home2 *, .home2 > *, .home-backdrop .mote { animation: none !important; }
+}
+
+/* ---------- Home ---------- */
+html[data-theme] .home.home2, .home.home2 { position: relative; z-index: 1; display: block; min-height: 100vh; min-height: 100dvh; padding: 0; gap: 0;
+  font-family: var(--title); color: var(--ink); }
+html[data-theme] .home2 button { all: unset; box-sizing: border-box; cursor: pointer; }
+html[data-theme] .home2 button:focus-visible  { outline: 3px solid #fff; outline-offset: 2px; }
+
+html[data-theme] .home2 .h2-top, html[data-theme] .home2 .h2-bot  { position: fixed; left: 0; right: 0; z-index: 3; display: flex; align-items: center; background: rgba(20, 21, 28, .92); }
+html[data-theme] .home2 .h2-top  { top: 0; height: 56px; padding-left: 22px; border-bottom: 2px solid var(--line); }
+html[data-theme] .home2 .h2-logo  { width: 48px; height: 38px; margin-right: 10px; }
+html[data-theme] .h2-top h1, .h2-top h1 { margin: 0; text-shadow: none; -webkit-text-stroke: 0; font: 500 30px var(--title); letter-spacing: .02em; color: #c9c7d6; }
+html[data-theme] .home2 .h2-right  { margin-left: auto; display: flex; height: 100%; }
+html[data-theme] .home2 .h2-right > button  { display: flex; align-items: center; justify-content: center; height: 100%; border-left: 2px solid var(--line); color: var(--ink2); transition: filter 160ms, background 160ms; }
+html[data-theme] .home2 .h2-right > button:hover  { background: rgba(255, 255, 255, .05); color: var(--ink); }
+html[data-theme] .home2 .h2-right > button:active  { transform: scale(.97); filter: brightness(1.2); }
+html[data-theme] .home2 .h2-icon  { width: 60px; }
+html[data-theme] .home2 .h2-acct  { gap: 10px; padding: 0 18px; max-width: 46vw; }
+html[data-theme] .home2 .h2-acct > span  { min-width: 0; display: flex; flex-direction: column; }
+html[data-theme] .home2 .h2-acct b  { font-size: 22px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-theme] .home2 .h2-acct small  { font-size: 14px; color: #ffb066; font-weight: 700; }
+html[data-theme] .home2 .h2-acct .avatar, html[data-theme] .home2 .h2-acct svg  { width: 36px; height: 36px; flex: none; }
+html[data-theme] .h2-right > .friends-chip, .h2-right > .friends-chip { position: relative; width: auto; height: 100%; padding: 0 16px; gap: 8px; border-radius: 0;
+  background: none; box-shadow: none; font: 700 20px var(--title); color: var(--ink2); }
+html[data-theme] .home2 .h2-right > .friends-chip svg  { width: 24px; height: 24px; }
+
+html[data-theme] .home2 .h2-bot  { bottom: 0; height: 44px; padding: 0 22px; gap: 16px; border-top: 2px solid var(--line); font-size: 20px; font-weight: 500; color: var(--ink2); }
+html[data-theme] .home2 .h2-priv  { margin-left: auto; font: 13px Rubik, sans-serif; color: #8d8ba0; text-align: right; }
+html[data-theme] .home2 .h2-priv a  { color: #c9b28f; }
+html[data-theme] .home2 .home-browser  { position: relative; margin: 0 40px; max-width: 600px; text-align: left; color: #ffb27a; font: 500 16px Rubik, sans-serif; }
+
+html[data-theme] .home2 .h2-bands  { position: relative; width: min(600px, calc(100% - 40px)); margin-left: 40px; padding: 84px 0 64px; display: flex; flex-direction: column; gap: 10px; }
+html[data-theme] .home2 .band  { position: relative; height: 88px; display: flex !important; align-items: center; overflow: hidden;
+  background: var(--bg); border-top: 2px solid var(--hi); box-shadow: 0 4px 0 rgba(0, 0, 0, .45); transition: transform 160ms var(--ease), filter 160ms; }
+html[data-theme] .home2 .band:hover  { transform: translateX(-10px); filter: brightness(1.15); }
+html[data-theme] .home2 .band:active  { transform: scale(.97); filter: brightness(1.25); }
+html[data-theme] .home2 .band::before  { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 300px;
+  background: linear-gradient(135deg, transparent 38%, rgba(0, 0, 0, .28) 38%, rgba(0, 0, 0, 0) 85%); }
+html[data-theme] .home2 .band .glyph  { position: relative; width: 116px; height: 100%; margin-left: 26px; flex: none; }
+html[data-theme] .home2 .band .glyph svg  { position: absolute; left: 44px; top: 6px; width: 60px; height: 60px; opacity: .5; overflow: visible; }
+html[data-theme] .home2 .band .glyph path  { fill: none; stroke: var(--fg); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+html[data-theme] .home2 .band .knock  { position: absolute; left: 0; top: 12px; width: 66px; height: 66px; z-index: 1;
+  filter: drop-shadow(0 0 2.5px var(--bg)) drop-shadow(0 0 2.5px var(--bg)) drop-shadow(0 0 2px var(--bg)); }
+html[data-theme] .home2 .band .knock i  { position: absolute; inset: 0; background: var(--fg); -webkit-mask: var(--sign) center / contain no-repeat; mask: var(--sign) center / contain no-repeat; }
+html[data-theme] .home2 .band .txt  { position: relative; margin-left: 14px; min-width: 0; }
+html[data-theme] .home2 .band b  { display: block; font-weight: 700; font-size: 36px; line-height: 1; color: var(--fg); letter-spacing: .01em; }
+html[data-theme] .home2 .band small  { display: block; font-weight: 500; font-size: 17px; color: var(--sub); letter-spacing: .02em; }
+html[data-theme] .home2 .band-play  { --bg: #3a1d16; --hi: #8a3a22; --fg: #ffb27a; --sub: #e08c5a; }
+html[data-theme] .home2 .band-tower  { --bg: #33261a; --hi: #7a5a34; --fg: #f0cf9e; --sub: #c79a68; }
+html[data-theme] .home2 .band-dummy  { --bg: #142640; --hi: #2f5c9a; --fg: #a9cdff; --sub: #6f9ad6; }
+html[data-theme] .home2 .band-book  { --bg: #12303a; --hi: #2e6f86; --fg: #bfeaff; --sub: #7fbcd6; }
+html[data-theme] .home2 .band-tut  { --bg: #332d12; --hi: #7a6a22; --fg: #ffe78a; --sub: #d1b95a; }
+
+/* Phone: compact bars, bands fill the width, privacy line wraps above the bottom bar */
+@media (max-width: 640px) {
+  html[data-theme] .home2 .h2-top  { padding-left: 12px; height: 52px; }
+  html[data-theme] .h2-top h1 { display: none; }
+  html[data-theme] .home2 .h2-icon  { width: 52px; }
+  html[data-theme] .home2 .h2-acct  { padding: 0 12px; }
+  html[data-theme] .home2 .h2-acct b  { font-size: 19px; }
+  html[data-theme] .h2-right > .friends-chip span, .h2-right > .friends-chip span { display: none; }
+  html[data-theme] .home2 .h2-bands  { width: auto; margin: 0 12px; padding: 66px 0 96px; gap: 8px; }
+  html[data-theme] .home2 .band  { height: 74px; }
+  html[data-theme] .home2 .band:hover  { transform: none; }
+  html[data-theme] .home2 .band .glyph  { width: 84px; margin-left: 14px; }
+  html[data-theme] .home2 .band .glyph svg  { left: 30px; width: 48px; height: 48px; top: 6px; }
+  html[data-theme] .home2 .band .knock  { width: 54px; height: 54px; top: 10px; }
+  html[data-theme] .home2 .band b  { font-size: 29px; }
+  html[data-theme] .home2 .band small  { font-size: 15px; }
+  html[data-theme] .home2 .h2-bot  { height: auto; min-height: 44px; padding: 8px 12px; flex-wrap: wrap; gap: 4px; }
+  html[data-theme] .home2 .h2-hi  { display: none; }
+  html[data-theme] .home2 .h2-priv  { margin: 0; text-align: left; }
+}
+
+/* ---------- Avatar: a hand sign on a dark square with a coloured bottom edge ---------- */
+html[data-theme] .avatar, .avatar { display: inline-grid; place-items: center; border-radius: 0; background: color-mix(in srgb, var(--c) 25%, #13141b); border-bottom: 2px solid var(--c); box-shadow: none; overflow: hidden; }
+.avatar > i { width: 66%; height: 66%; background: var(--c); -webkit-mask: var(--sign) center / contain no-repeat; mask: var(--sign) center / contain no-repeat; }
+.avatar > b { font: 700 1.4em var(--title); color: #8d8ba0; }
+
+/* The old Pixel theme flattens filters and steps every animation; redesigned screens opt out. */
+html[data-theme] .home-backdrop .bdp { filter: brightness(var(--br, .3)) saturate(.75) contrast(1.05) blur(.5px) !important; }
+html[data-theme] :is(.home2, .play2, .home-backdrop) :is(*, *::before, *::after) { animation-timing-function: var(--ease) !important; transition-timing-function: var(--ease) !important; }
+html[data-theme] .home-backdrop .mote { animation-timing-function: linear !important; }
+
+/* Dec 4 feedback: sign centred and bigger in every avatar */
+.avatar { display: grid !important; place-items: center !important; padding: 0 !important; }
+.avatar > i { width: 84% !important; height: 84% !important; margin: 0 !important; }
+
+/* Dec 4 feedback: bands grow to fill the window height (TETR.IO), flush out of the left edge */
+@media (min-width: 641px) {
+  html[data-theme] .home2 .h2-bands { width: min(860px, 62vw); margin-left: 0; height: 100vh; box-sizing: border-box; padding: 76px 0 58px; gap: 12px; }
+  html[data-theme] .home2 .band { flex: 1 1 0; height: auto; max-height: 150px; padding-left: 28px; }
+  html[data-theme] .home2 .band b { font-size: clamp(36px, 5.2vh, 58px); }
+  html[data-theme] .home2 .band small { font-size: clamp(17px, 2.2vh, 24px); }
+  html[data-theme] .home2 .band .glyph { width: clamp(116px, 15vh, 170px); }
+  html[data-theme] .home2 .band .knock { width: clamp(66px, 9vh, 104px); height: clamp(66px, 9vh, 104px); top: 50%; transform: translateY(-50%); }
+  html[data-theme] .home2 .band .glyph svg { width: clamp(60px, 8vh, 90px); height: clamp(60px, 8vh, 90px); left: 55%; top: 8%; }
+  html[data-theme] .home2 .band:hover { transform: translateX(14px); }
+}
+html[data-theme] .home2 .h2-acct .avatar { width: 44px !important; height: 44px !important; }
+.avatar > i { width: 96% !important; height: 96% !important; }
+@media (min-width: 641px) { html[data-theme] .home2 .band .glyph svg { left: 42%; } }
+
+/* Dec 4: five backdrop squares, bottom right of Home (mockup-bands3) */
+html[data-theme] .home2 .bd-dots { position: fixed; right: 18px; bottom: 54px; z-index: 6; display: flex; gap: 8px; }
+html[data-theme] .home2 .bd-dots button { all: unset; cursor: pointer; width: 34px; height: 34px; background-size: cover; background-position: center; border: 2px solid #ffffff44; filter: brightness(.7); transition: transform 140ms var(--ease), filter 140ms; }
+html[data-theme] .home2 .bd-dots button:hover { filter: brightness(1); }
+html[data-theme] .home2 .bd-dots button.on { border-color: var(--p); filter: brightness(1); transform: scale(1.12); }
+@media (max-width: 640px) { html[data-theme] .home2 .bd-dots { bottom: 104px; right: 12px; } html[data-theme] .home2 .bd-dots button { width: 28px; height: 28px; } }

@@ -1,6 +1,5 @@
-import { Children, Fragment, memo, useEffect, useId, useRef, type ReactElement, type ReactNode } from 'react'
-import { AI, LADDER, type Bark, type Difficulty } from './battle'
-import { ELEMENTS } from './spells'
+import { Children, memo, useEffect, useId, useRef, type ReactElement, type ReactNode } from 'react'
+import { LADDER, type Bark, type Difficulty } from './battle'
 import { brawlerPortrait, GLOW, GLOW_COLOR } from './portraits'
 
 /** What each practice opponent says (text only): at the start (also its line on the tower), now and then
@@ -103,25 +102,11 @@ export const CHAT: Record<Difficulty, Record<Exclude<Bark, 'habit' | 'partnerLow
 export const chatLine = (d: Difficulty, key: Bark) => (key === 'habit' ? CHAT[d].habit[Math.floor(Math.random() * CHAT[d].habit.length)] : key === 'partnerLow' ? '' : CHAT[d][key])
 /** The badges: read from the bot itself (battle.ts AI), so they can't drift from what it really throws.
  *  Its attack elements, plus Angelic if it heals or casts Aegis, plus Unholy if it casts any curse. */
-const UNHOLY = ['scythe', 'veil', 'blade']
-function elsOf(id: Difficulty) {
-  const a = AI[id]
-  const magic = a.magic ?? ['aegis', ...UNHOLY]
-  const els = [...(a.els ?? ['F', 'I', 'W', 'E', 'L'])]
-  if (a.healBelow > 0 || magic.includes('aegis')) els.push('A')
-  if (magic.some((m) => UNHOLY.includes(m))) els.push('U')
-  return els
-}
 
 /** Three tiers (Nov 24): Apprentice teaches one mechanic per floor, Adept adds one system per floor, Master
  *  is the full kit, sharper each floor, with one headline trait shown on its floor. */
-type Tier = 'apprentice' | 'adept' | 'master'
-const tierOf = (rung: number): Tier => (rung <= 4 ? 'apprentice' : rung <= 9 ? 'adept' : 'master')
-const TIER_NAME: Record<Tier, string> = { apprentice: 'Apprentice', adept: 'Adept', master: 'Master' }
 const TRAIT: Partial<Record<Difficulty, string>> = { magus: 'Punisher', archmage: 'Shapeshifter', lich: 'Mirror', ascendant: 'Final exam' }
 
-const C = (el: string) => ELEMENTS[el].color
-const INK = '#1d1b2e'
 
 /** Glow look: the badge stays put, everything drawn on it glows in the rung's color. */
 function GlowParts({ id }: { id: Difficulty }) {
@@ -160,7 +145,7 @@ export const Portrait = memo(function Portrait({ id }: { id: string }) {
 
 /** The practice ladder as a cut-away wizard tower: each floor a room with the bot in its window, tier bands
  *  between the tiers, Pebble at the door, Ascendant in the crowned top room. */
-export const Tower = memo(function Tower({ value, onPick }: { value: Difficulty; onPick: (d: Difficulty) => void }) {
+export const Tower = memo(function Tower({ value, onPick, start, onStart }: { value: Difficulty; onPick: (d: Difficulty) => void; start?: 'go' | 'cam' | 'blocked' | 'counting'; onStart?: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   // A thumb that lands on a floor and then scrolls the tower must not pick that floor: a tap only counts if
   // the finger barely moved and the tower didn't scroll in between.
@@ -176,57 +161,39 @@ export const Tower = memo(function Tower({ value, onPick }: { value: Difficulty;
   }
   // Keep the chosen floor in view (the tower scrolls; it starts at the bottom).
   useEffect(() => {
-    const show = () => box.current?.querySelector('.floor.active')?.scrollIntoView({ block: 'nearest' })
+    const show = () => box.current?.querySelector('.bot.on')?.scrollIntoView({ block: 'nearest' })
     show()
     // The tower changed size (a phone rotated, the layout reflowed): bring the chosen floor back into view.
     const ro = new ResizeObserver(() => requestAnimationFrame(show))
     if (box.current) ro.observe(box.current)
     return () => ro.disconnect()
   }, [value])
+  // Bots (Dec 4, chess.com style): the picked bot up top with its line, then every bot as an icon with its name
+  // under it, left to right, top to bottom, easiest first.
+  const pick = LADDER.find((b) => b.id === value)!
   return (
-    <div className="tower-wrap">
-      {/* The roof keeps its shape at any width (no stretching): a fixed pitch, eaves past the walls, a star on top. */}
-      <svg className="spire" viewBox="0 0 220 46" aria-hidden="true">
-        <path d="M4 44 L110 5 L216 44 Z" fill="var(--tower-roof)" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
-        <path d="M40 35 L110 9.5 L180 35" fill="none" stroke="#8a6fd0" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
-        <path d="M110 17 l3.5 7.5 8 .8 -6 5.4 1.8 7.9 -7.3 -4.2 -7.3 4.2 1.8 -7.9 -6 -5.4 8 -.8z" fill="#ffd24d" stroke={INK} strokeWidth="2" strokeLinejoin="round" />
-      </svg>
-      <div className="tower" ref={box}>
-        {[...LADDER].reverse().map((b, i, all) => {
-          const rung = LADDER.indexOf(b) + 1
-          const tier = tierOf(rung)
-          const band = i === 0 || tierOf(LADDER.indexOf(all[i - 1]) + 1) !== tier
-          const els = elsOf(b.id)
-          return (
-            <Fragment key={b.id}>
-              {band && (
-                <div className={`tier-band ${tier}`} aria-hidden="true">
-                  <span>{TIER_NAME[tier]}</span>
-                </div>
-              )}
-              <button className={`floor ${tier} ${value === b.id ? 'active' : ''} ${rung === LADDER.length ? 'top' : ''}`} onPointerDown={pressed} onClick={(e) => tapped(e, b.id)}>
-                <span className="rung">{rung}</span>
-                <span className="window">
-                  <Portrait id={b.id} />
-                </span>
-                <span className="floor-text">
-                  <span className="floor-name">{b.name}</span>
-                  {TRAIT[b.id] && <span className="trait">{TRAIT[b.id]}</span>}
-                </span>
-                <span className="els">
-                  {els.length >= 7 ? (
-                    <i className="all" style={{ background: `linear-gradient(90deg, ${els.map(C).join(', ')})` }} title="All elements" />
-                  ) : (
-                    els.map((el) => <i key={el} style={{ background: C(el) }} title={ELEMENTS[el].name} />)
-                  )}
-                </span>
-              </button>
-            </Fragment>
-          )
-        })}
-        <div className="tower-door" aria-hidden="true" />
+    <div className="rd-bots">
+      <div className="bot-pick">
+        <span className="bot-ico big"><Portrait id={pick.id} /></span>
+        <div className="bot-who">
+          <h2>{pick.name}</h2>
+          <span className="bot-lv">Level {LADDER.indexOf(pick) + 1}{TRAIT[pick.id] ? ` ${TRAIT[pick.id]}` : ''}</span>
+          <p className="bot-quote">&ldquo;{CHAT[value].start}&rdquo;</p>
+        </div>
+        {start && onStart && (
+          <button className="cta bot-start" disabled={start !== 'go'} onClick={onStart}>
+            {start === 'blocked' ? 'Camera blocked' : start === 'cam' ? 'Starting camera' : 'Start battle'}
+          </button>
+        )}
       </div>
-      <span className="sub-line tower-quote">&ldquo;{CHAT[value].start}&rdquo;</span>
+      <div className="bot-grid" ref={box}>
+        {LADDER.map((b) => (
+          <button key={b.id} className={`bot ${value === b.id ? 'on' : ''}`} onPointerDown={pressed} onClick={(e) => tapped(e, b.id)} aria-pressed={value === b.id}>
+            <span className="bot-ico"><Portrait id={b.id} /></span>
+            <b>{b.name}</b>
+          </button>
+        ))}
+      </div>
     </div>
   )
 })

@@ -1017,12 +1017,12 @@ export class Combat {
 
     if (shape === COUNTER || shape === QUICK) {
       // Lands if the target is (still) charged with the element ours beats, however fresh the charge.
-      // A counterspell of any element also stops healing: a Heal charge, or an hourglass still ticking.
+      // Dec 4: only an Unholy counterspell stops healing (a Heal charge, or an hourglass still ticking).
       // A combo (mixing or locked) needs a combo counterspell whose two elements beat both of its own.
       const c = this.charge[target]
       const mixed = isMixCounter(el)
       const weak = this.pendingWeak // too weak (under COUNTER_CUTOFF): it lands and does nothing
-      const healing = !weak && shape === COUNTER && !mixed && (c?.el === 'A' || this.ticking.some((t) => t.side === target && t.amount > 0))
+      const healing = !weak && shape === COUNTER && !mixed && el === 'U' && (c?.el === 'A' || this.ticking.some((t) => t.side === target && t.amount > 0))
       const caught = !weak && (mixed ? !!c?.mix && mixBeats(el, c.mix) : !!c && !c.mix && beats(el, c.el))
       // Fire + Ice also shatters any Advancing Glacier the target has on its way.
       let shattered = false
@@ -1171,7 +1171,10 @@ export class Combat {
         this.float(target, 'Doomed!', color, now)
         this.note(target, 'Doomed!', `throw a spell within ${DOOM_MS / 1000} s`, color, false, now)
       } else if (shape === 'blade') {
+        const cursed = this.cursed(target, now)
         this.hit(target, this.executeDmg(target, now), color, now)
+        // The tutorial's Slow spell combo watches for this (lob: how slow it was).
+        if (cursed) this.note(caster, 'Cursed Execute', `${EXECUTE.cursed} damage`, color, true, now, bolt.lobK)
       }
       return
     }

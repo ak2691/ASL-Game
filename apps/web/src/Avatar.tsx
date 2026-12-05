@@ -1,15 +1,23 @@
-// A player's picture (Nov 28): the first letter of their name on a color picked from the name, so it's the same
-// everywhere. Stands in until uploaded pictures and a drawn default exist (the AI wizard portraits are only for
-// the Tower's opponents). Takes the same `.portrait` class, so it fits wherever a portrait went.
-const COLORS = ['#6c63ff', '#ff6a3d', '#2fb8a0', '#e0a21c', '#d6457a', '#4b8be8', '#8a5cd6', '#3fa34d']
+// A player's picture (Dec 4 redesign): a hand sign on a dark square in that sign's element colour. Picked on
+// Edit wizard (portrait 'sign:F'); until then, picked from the name, so it's the same everywhere.
+export const SIGN_COLOR: Record<string, string> = { F: '#ff6a3d', I: '#8fd8ff', W: '#3d8bff', E: '#b58a4c', L: '#ffe14d', A: '#6be38a', U: '#a05cd6' }
+export const SIGNS = Object.keys(SIGN_COLOR)
 
-export function Avatar({ name }: { name: string | null | undefined }) {
-  const n = (name ?? '').trim()
+export function signOf(name: string | null | undefined, portrait?: string | null): string | null {
+  if (portrait?.startsWith('sign:') && SIGN_COLOR[portrait[5]]) return portrait[5]
+  const n = (name ?? '').trim().toLowerCase()
+  if (!n) return null
   let h = 0
-  for (const ch of n.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return SIGNS[h % SIGNS.length]
+}
+
+export function Avatar({ name, portrait, sign }: { name: string | null | undefined; portrait?: string | null; sign?: string }) {
+  const s = sign ?? signOf(name, portrait)
+  const c = s ? SIGN_COLOR[s] : '#8d8ba0'
   return (
-    <span className="portrait avatar" style={{ background: COLORS[h % COLORS.length] }} aria-hidden="true">
-      <span>{(n[0] ?? '?').toUpperCase()}</span>
+    <span className="portrait avatar" style={{ '--c': c } as React.CSSProperties} aria-hidden="true">
+      {s ? <i style={{ '--sign': `url(/asl/${s}.svg)` } as React.CSSProperties} /> : <b>?</b>}
     </span>
   )
 }

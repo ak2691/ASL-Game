@@ -1,10 +1,10 @@
 // Sign in (Google), then "Make your wizard" (a name) the first time, then your profile.
 // Mockups 1 and 2 in plans/mockups/accounts.html.
 import { useState } from 'react'
-import { HomeButton } from './HomeCorner'
+import { PageTop } from './HomeCorner'
 import { ProfileView } from './ProfilePage'
-import { deleteAccount, devSignIn, saveProfile, useMe } from './account'
-import { Avatar } from './Avatar'
+import { deleteAccount, devSignIn, saveProfile, signOut, useMe } from './account'
+import { Avatar, SIGNS, signOf } from './Avatar'
 
 const NAME_RE = /^[A-Za-z0-9_]{3,16}$/
 
@@ -23,112 +23,114 @@ export function AccountPage({ onHome }: { onHome: () => void }) {
   const [viewing, setViewing] = useState<string | null>(null)
   const ready = !!account?.username
   const title = !account ? 'Sign in' : !ready ? 'Make your wizard' : viewing ? 'Profile' : editing ? 'Edit wizard' : 'Your profile'
+  const crumbColor = !account ? '#6be38a' : !ready || editing ? '#6be38a' : '#ff6a3d'
+  const crumb = !account ? 'Sign in' : !ready ? 'Make your wizard' : editing ? 'Edit wizard' : 'Profile'
+  void title
   return (
-    <main className="page info-page account-page">
-      <div className="info-top">
-        <h1 className="logo">{title}</h1>
-        <HomeButton onClick={onHome} />
-      </div>
+    <main className="page info-page account-page rd-page">
+      <PageTop crumb={crumb} color={crumbColor} onBack={editing && ready ? () => setEditing(false) : viewing ? () => setViewing(null) : onHome} onHome={onHome} />
       {!me ? null : !me.on ? (
-        <section className="info-card">Accounts aren't available on this server. Everything else works as a guest.</section>
+        <div className="pf-sign"><h2>Accounts are off</h2><p className="pf-note">Everything else works as a guest.</p></div>
       ) : !account ? (
-        <SignIn failed={failed} onHome={onHome} />
+        <SignIn failed={failed} />
       ) : !ready || editing ? (
-        <>
-          <WizardForm key={account.id} first={!ready} onDone={onHome} />
-          {(ready || back === 'delete') && <DeleteAccount name={account.username} open={back === 'delete'} onDone={onHome} />}
-          {ready && (
-            <button className="account-out profile-back" onClick={() => setEditing(false)}>
-              Back to profile
-            </button>
-          )}
-        </>
+        <WizardForm key={account.id} first={!ready} onDone={() => (ready ? setEditing(false) : onHome())} deleteOpen={back === 'delete'} onDeleted={onHome} />
       ) : (
-        <>
-          <div className="account-row profile-actions">
-            {viewing ? (
-              <button className="account-out" onClick={() => setViewing(null)}>
-                Your profile
-              </button>
+        <ProfileView
+          name={viewing ?? account.username!}
+          onOpen={(n) => setViewing(n.toLowerCase() === account.username!.toLowerCase() ? null : n)}
+          actions={
+            viewing ? (
+              <button className="rd-btn" onClick={() => setViewing(null)}>Your profile</button>
             ) : (
-              <button className="account-out" onClick={() => setEditing(true)}>
-                Edit wizard
-              </button>
-            )}
-          </div>
-          <ProfileView name={viewing ?? account.username!} onOpen={(n) => setViewing(n.toLowerCase() === account.username!.toLowerCase() ? null : n)} />
-        </>
+              <button className="rd-btn" onClick={() => setEditing(true)}>Edit wizard</button>
+            )
+          }
+        />
       )}
     </main>
   )
 }
 
-function SignIn({ failed, onHome }: { failed: boolean; onHome: () => void }) {
+/** Sign in (approved mockup): one button, what we keep said plainly. */
+function SignIn({ failed }: { failed: boolean }) {
   const me = useMe()!
   const [devName, setDevName] = useState('Tester')
   const [err, setErr] = useState<string | null>(null)
   return (
-    <section className="info-card account-card">
-      <p className="account-lead">Sign in for Ranked, a profile, friends, and your progress on every device.</p>
-      {failed && <p className="account-error">Sign-in didn't finish. Try again.</p>}
+    <div className="pf-sign">
+      <h2>Sign in</h2>
+      <p className="pf-note">Keep your name, rating and friends. Signing in only gives us your email; it never shows in the game.</p>
+      {failed && <p className="pf-note pf-err">Sign-in didn't finish. Try again.</p>}
       {/* Full page visits: the provider's sign-in page, then back here with a session cookie. */}
-      <a className={`signin-btn google ${me.signIn.google ? '' : 'off'}`} href={me.signIn.google ? '/auth/google' : undefined} aria-disabled={!me.signIn.google}>
-        <svg viewBox="0 0 48 48" aria-hidden="true">
-          <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.7 9.5 24 9.5z" />
-          <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z" />
-          <path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.8-6z" />
-          <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z" />
+      <a className={`gbtn ${me.signIn.google ? '' : 'off'}`} href={me.signIn.google ? '/auth/google' : undefined} aria-disabled={!me.signIn.google}>
+        <svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z" />
+          <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+          <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+          <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z" />
         </svg>
         Continue with Google
       </a>
-      {/* Google only for now (Nov 28); Discord comes back once its sign-in is set up. */}
-      {!me.signIn.google && <p className="account-note">Sign-in isn't set up on this server yet.</p>}
-      <p className="account-note">No password to remember. We only get your name and email, and never show the email.</p>
+      {!me.signIn.google && <p className="pf-note">Sign-in isn't set up on this server yet.</p>}
+      <span className="pf-note">You can still play Casual and the Tower without an account.</span>
       {me.signIn.dev && (
-        <div className="account-dev">
-          <b>Dev sign-in (this computer only)</b>
-          <div className="account-row">
-            <input value={devName} onChange={(e) => setDevName(e.target.value)} aria-label="Test account name" maxLength={16} />
-            <button onClick={async () => setErr(await devSignIn(devName))}>Sign in</button>
-          </div>
-          {err && <p className="account-error">{err}</p>}
+        <div className="pf-dev">
+          <input value={devName} onChange={(e) => setDevName(e.target.value)} aria-label="Test account name" maxLength={16} />
+          <button className="rd-btn" onClick={async () => setErr(await devSignIn(devName))}>Dev sign-in</button>
+          {err && <p className="pf-note pf-err">{err}</p>}
         </div>
       )}
-      <button className="account-guest" onClick={onHome}>
-        Play as a guest
-      </button>
-    </section>
+    </div>
   )
 }
 
-/** First time: pick a name. Later: change it. (No sign out while Google is the only sign-in, Nov 28.) (No portraits for now, Nov 28: a letter stands in.) */
-function WizardForm({ first, onDone }: { first: boolean; onDone: () => void }) {
+/** Name and sign (first time: pick a name). Side: sign out; delete kept apart in red (approved mockup). */
+function WizardForm({ first, onDone, deleteOpen, onDeleted }: { first: boolean; onDone: () => void; deleteOpen: boolean; onDeleted: () => void }) {
   const me = useMe()!
   const account = me.account!
   const [name, setName] = useState(account.username ?? me.suggested ?? '')
+  const [sign, setSign] = useState(() => signOf(account.username ?? me.suggested ?? 'x', account.portrait)!)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const nameOk = NAME_RE.test(name)
-  const changed = name !== account.username
+  const changed = name !== account.username || `sign:${sign}` !== account.portrait
   const save = async () => {
     setBusy(true)
-    const e = await saveProfile({ username: name })
+    const e = await saveProfile({ ...(name !== account.username ? { username: name } : {}), portrait: `sign:${sign}` })
     setBusy(false)
     setErr(e)
-    if (!e && first) onDone()
+    if (!e) onDone()
   }
   return (
-    <section className="info-card account-card">
-      <label className="account-label" htmlFor="wizard-name">
-        Name
-      </label>
-      <input id="wizard-name" className="account-name" value={name} maxLength={16} autoComplete="off" spellCheck={false} onChange={(e) => (setName(e.target.value), setErr(null))} />
-      <p className="account-note">{first ? '3 to 16 letters, numbers or _. You can change it every 30 days.' : 'You can change your name once every 30 days.'}</p>
-      {err && <p className="account-error">{err}</p>}
-      <button className="account-save" disabled={!nameOk || busy || (!first && !changed)} onClick={save}>
-        {first ? 'Start' : 'Save'}
-      </button>
-    </section>
+    <div className="pf ed">
+      <div className="pf-main">
+        <span className="sec">Wizard name</span>
+        <input id="wizard-name" className="field" value={name} maxLength={16} autoComplete="off" spellCheck={false} aria-label="Wizard name" onChange={(e) => (setName(e.target.value), setErr(null))} />
+        <p className="pf-note">3 to 16 letters, numbers or _. You can change it every 30 days.</p>
+        <span className="sec">Your sign</span>
+        <div className="signs" role="radiogroup" aria-label="Your sign">
+          {SIGNS.map((s) => (
+            <button key={s} role="radio" aria-checked={s === sign} className={s === sign ? 'on' : ''} onClick={() => setSign(s)} aria-label={`Sign ${s}`}>
+              <Avatar name={null} sign={s} />
+            </button>
+          ))}
+        </div>
+        {err && <p className="pf-note pf-err">{err}</p>}
+        <div className="pf-save">
+          <button className="rd-btn main" disabled={!nameOk || busy || (!first && !changed)} onClick={save}>{first ? 'Start' : 'Save'}</button>
+        </div>
+      </div>
+      {!first && (
+        <div className="pf-side">
+          <div className="box">
+            <h3>Account</h3>
+            <button className="rd-btn wide" onClick={() => signOut().then(onDeleted)}>Sign out</button>
+          </div>
+          <DeleteAccount name={account.username} open={deleteOpen} onDone={onDeleted} />
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -141,12 +143,6 @@ function DeleteAccount({ name, open, onDone }: { name: string | null; open: bool
   const [reauth, setReauth] = useState(false)
   const [busy, setBusy] = useState(false)
   const want = name ?? 'delete'
-  if (!shown)
-    return (
-      <button className="account-out account-delete-open" onClick={() => setShown(true)}>
-        Delete account
-      </button>
-    )
   const go = async () => {
     setBusy(true)
     const r = await deleteAccount(typed)
@@ -156,32 +152,28 @@ function DeleteAccount({ name, open, onDone }: { name: string | null; open: bool
     else setErr(r)
   }
   return (
-    <section className="info-card account-card account-delete">
-      <h2>Delete account</h2>
-      <p className="account-note">This removes your wizard, ratings, friends and sign-in for good. Past matches stay for the other players, shown as Deleted wizard.</p>
-      {reauth ? (
+    <div className="box danger">
+      <h3>Delete account</h3>
+      <p className="pf-note">Removes your name, rating, matches and friends for good.</p>
+      {!shown ? (
+        <button className="rd-btn wide red" onClick={() => setShown(true)}>Delete</button>
+      ) : reauth ? (
         <>
-          <p className="account-note">To keep your account safe, sign in with Google again, then delete.</p>
-          <button className="account-save account-danger" onClick={() => location.assign('/auth/google?then=delete')}>
-            Sign in again
-          </button>
+          <p className="pf-note">To keep your account safe, sign in with Google again, then delete.</p>
+          <button className="rd-btn wide red" onClick={() => location.assign('/auth/google?then=delete')}>Sign in again</button>
         </>
       ) : (
         <>
-          <label className="account-label" htmlFor="delete-confirm">
-            Type {name ? 'your wizard name' : 'delete'} to confirm
-          </label>
-          <input id="delete-confirm" className="account-name" value={typed} placeholder={want} autoComplete="off" spellCheck={false} onChange={(e) => (setTyped(e.target.value), setErr(null))} />
-          {err && <p className="account-error">{err}</p>}
-          <button className="account-save account-danger" disabled={busy || typed.trim().toLowerCase() !== want.toLowerCase()} onClick={go}>
-            Delete forever
-          </button>
+          <label className="pf-note" htmlFor="delete-confirm">Type {name ? 'your wizard name' : 'delete'} to confirm</label>
+          <input id="delete-confirm" className="field small" value={typed} placeholder={want} autoComplete="off" spellCheck={false} onChange={(e) => (setTyped(e.target.value), setErr(null))} />
+          {err && <p className="pf-note pf-err">{err}</p>}
+          <div className="pf-row">
+            <button className="rd-btn red" disabled={busy || typed.trim().toLowerCase() !== want.toLowerCase()} onClick={go}>Delete forever</button>
+            <button className="rd-btn" onClick={() => (setShown(false), setTyped(''), setReauth(false), setErr(null))}>Cancel</button>
+          </div>
         </>
       )}
-      <button className="account-out" onClick={() => (setShown(false), setTyped(''), setReauth(false), setErr(null))}>
-        Cancel
-      </button>
-    </section>
+    </div>
   )
 }
 

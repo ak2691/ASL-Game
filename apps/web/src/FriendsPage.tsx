@@ -2,7 +2,7 @@
 // party invites, and remove or block. No text chat (Nov 28: only quick chat, in matches). Live over the
 // app's friends socket (friends.ts).
 import { useEffect, useState } from 'react'
-import { HomeButton } from './HomeCorner'
+import { PageTop } from './HomeCorner'
 import { Avatar } from './Avatar'
 import { SUGGEST, searchWizards, useMe, type Found } from './account'
 import { ProfileView } from './ProfilePage'
@@ -27,77 +27,71 @@ export function FriendsPage({ onHome, onPlay }: { onHome: () => void; onPlay: ()
     onPlay() // your party is on the Play menu
   }
 
+  const online = friends.filter((x) => x.presence !== 'offline').length
   return (
-    <main className="page info-page friends-page">
-      <div className="info-top">
-        <h1 className="logo">{viewing ? 'Profile' : 'Friends'}</h1>
-        <HomeButton onClick={onHome} />
-      </div>
+    <main className="page info-page friends-page rd-page">
+      <PageTop crumb={viewing ? 'Profile' : 'Friends'} color={viewing ? '#ff6a3d' : '#3d8bff'} onBack={viewing ? () => setViewing(null) : onHome} onHome={onHome} />
       {f.note && (
-        <p className={`friends-note ${f.note.bad ? 'bad' : ''}`} key={f.note.n} onClick={clearNote}>
+        <p className={`p2-toast ${f.note.bad ? 'bad' : ''}`} key={f.note.n} onClick={clearNote}>
           {f.note.text}
         </p>
       )}
       {viewing ? (
-        <section className="friends">
-          <ProfileActions name={viewing} signedIn={signedIn} onBack={() => setViewing(null)} onInvite={invite} />
-          <ProfileView name={viewing} onOpen={setViewing} />
-        </section>
-      ) : !signedIn ? (
-        <section className="friends">
-          <Search onView={setViewing} />
-          <section className="info-card account-card">Sign in to add friends.</section>
-        </section>
+        <ProfileView name={viewing} onOpen={setViewing} actions={<ProfileActions name={viewing} signedIn={signedIn} onBack={() => setViewing(null)} onInvite={invite} />} />
       ) : (
-        <section className="friends">
-          <Search onView={setViewing} onAdd={(name) => friendsSend({ t: 'friends', op: 'add', name })} known={f.list} />
-
-          {incoming.length > 0 && (
-            <div className="info-card">
-              <span className="account-label">Requests</span>
-              {incoming.map((x) => (
-                <Row key={x.name} f={x} onOpen={() => setViewing(x.name)}>
-                  <button className="friends-yes" onClick={() => friendsSend({ t: 'friends', op: 'accept', name: x.name })}>
-                    Accept
-                  </button>
-                  <button onClick={() => friendsSend({ t: 'friends', op: 'decline', name: x.name })}>Decline</button>
-                </Row>
-              ))}
-            </div>
-          )}
-
-          <div className="info-card">
-            <span className="account-label">Friends {friends.length > 0 && `(${friends.filter((x) => x.presence !== 'offline').length} online)`}</span>
-            {friends.length === 0 && <p className="account-note">{f.on ? 'Find a wizard above and add them.' : 'Connecting'}</p>}
-            {friends.map((x) => (
-              <Row key={x.name} f={x} onOpen={() => setViewing(x.name)}>
-                {x.presence === 'online' && <button onClick={() => invite(x.name)}>Invite</button>}
-              </Row>
-            ))}
+        <div className="pf fr-page">
+          <div className="pf-main">
+            <Search onView={setViewing} onAdd={signedIn ? (name) => friendsSend({ t: 'friends', op: 'add', name }) : undefined} known={f.list} />
+            {!signedIn ? (
+              <p className="pf-note">Sign in to add friends.</p>
+            ) : (
+              <>
+                {incoming.length > 0 && (
+                  <>
+                    <span className="sec">Requests</span>
+                    {incoming.map((x) => (
+                      <Row key={x.name} f={x} onOpen={() => setViewing(x.name)}>
+                        <button className="rd-btn go" onClick={() => friendsSend({ t: 'friends', op: 'accept', name: x.name })}>Accept</button>
+                        <button className="rd-btn" onClick={() => friendsSend({ t: 'friends', op: 'decline', name: x.name })}>Ignore</button>
+                      </Row>
+                    ))}
+                  </>
+                )}
+                <span className="sec">Online {online} of {friends.length}</span>
+                {friends.length === 0 && <p className="pf-note">{f.on ? 'Find a wizard above and add them.' : 'Connecting'}</p>}
+                {friends.map((x) => (
+                  <Row key={x.name} f={x} onOpen={() => setViewing(x.name)}>
+                    {(x.presence === 'online' || x.presence === 'queue') && <button className="rd-btn go" onClick={() => invite(x.name)}>Invite</button>}
+                  </Row>
+                ))}
+              </>
+            )}
           </div>
-
-          {outgoing.length > 0 && (
-            <div className="info-card">
-              <span className="account-label">Sent</span>
-              {outgoing.map((x) => (
-                <Row key={x.name} f={x} line="Waiting for them" onOpen={() => setViewing(x.name)}>
-                  <button onClick={() => friendsSend({ t: 'friends', op: 'remove', name: x.name })}>Cancel</button>
-                </Row>
-              ))}
+          {signedIn && (outgoing.length > 0 || blocked.length > 0) && (
+            <div className="pf-side">
+              {outgoing.length > 0 && (
+                <div className="box">
+                  <h3>Sent</h3>
+                  {outgoing.map((x) => (
+                    <Row key={x.name} f={x} line="Waiting for them" onOpen={() => setViewing(x.name)}>
+                      <button className="rd-btn" onClick={() => friendsSend({ t: 'friends', op: 'remove', name: x.name })}>Cancel</button>
+                    </Row>
+                  ))}
+                </div>
+              )}
+              {blocked.length > 0 && (
+                <div className="box">
+                  <h3>Blocked</h3>
+                  {blocked.map((x) => (
+                    <Row key={x.name} f={x} line="Blocked">
+                      <button className="rd-btn" onClick={() => friendsSend({ t: 'friends', op: 'unblock', name: x.name })}>Unblock</button>
+                    </Row>
+                  ))}
+                </div>
+              )}
             </div>
           )}
-
-          {blocked.length > 0 && (
-            <div className="info-card">
-              <span className="account-label">Blocked</span>
-              {blocked.map((x) => (
-                <Row key={x.name} f={x} line="Blocked">
-                  <button onClick={() => friendsSend({ t: 'friends', op: 'unblock', name: x.name })}>Unblock</button>
-                </Row>
-              ))}
-            </div>
-          )}
-        </section>
+        </div>
       )}
     </main>
   )
@@ -116,35 +110,32 @@ function ProfileActions({ name, signedIn, onBack, onInvite }: { name: string; si
   }
   return (
     <>
-      <div className="account-row">
-        <button className="account-out" onClick={onBack}>
-          Back
-        </button>
+      <div className="pf-row">
         {signedIn && !mine && !known && (
-          <button className="friends-yes" onClick={() => send('add')}>
+          <button className="rd-btn go" onClick={() => send('add')}>
             Add friend
           </button>
         )}
         {known?.kind === 'friend' && (
-          <button className="friends-yes" disabled={known.presence !== 'online'} onClick={() => onInvite(name)}>
+          <button className="rd-btn go" disabled={known.presence !== 'online'} onClick={() => onInvite(name)}>
             Invite to party
           </button>
         )}
         {signedIn && !mine && (
-          <button className="account-out" onClick={() => setMore(!more)} aria-expanded={more}>
+          <button className="rd-btn" onClick={() => setMore(!more)} aria-expanded={more}>
             More
           </button>
         )}
       </div>
       {more && (
-        <div className="account-row">
+        <div className="pf-row">
           {known?.kind === 'friend' && (
-            <button className="account-out" onClick={() => send('remove')}>
+            <button className="rd-btn" onClick={() => send('remove')}>
               Remove friend
             </button>
           )}
           {known?.kind !== 'blocked' && (
-            <button className="account-out" onClick={() => send('block')}>
+            <button className="rd-btn" onClick={() => send('block')}>
               Block
             </button>
           )}
@@ -154,17 +145,20 @@ function ProfileActions({ name, signedIn, onBack, onInvite }: { name: string; si
   )
 }
 
+const DOT: Record<Presence, string> = { online: '#6be38a', queue: '#ffb03d', match: '#e0566b', offline: '#55546a' }
 function Row({ f, line, onOpen, children }: { f: FriendInfo; line?: string; onOpen?: () => void; children?: React.ReactNode }) {
+  const friend = f.kind === 'friend'
   return (
-    <div className={`friend-row ${f.kind === 'friend' ? f.presence : ''}`}>
-      <button className="friend-who" onClick={onOpen} disabled={!onOpen} aria-label={onOpen ? `${f.name}'s profile` : f.name}>
-        <Avatar name={f.name} />
-        <span>
+    <div className={`fr ${friend && f.presence === 'offline' ? 'off' : ''}`} style={{ '--d': friend ? DOT[f.presence] : '#77758a' } as React.CSSProperties}>
+      <button className="fr-who" onClick={onOpen} disabled={!onOpen} aria-label={onOpen ? `${f.name}'s profile` : f.name}>
+        <Avatar name={f.name} portrait={f.portrait} />
+        {friend && <span className="dot" />}
+        <span className="n">
           <b>{f.name}</b>
-          <small>{line ?? (f.kind === 'friend' ? PRESENCE[f.presence] : 'Wants to be friends')}</small>
+          <small>{line ?? (friend ? PRESENCE[f.presence] : 'Wants to be friends')}</small>
         </span>
       </button>
-      <div className="friend-acts">{children}</div>
+      {children}
     </div>
   )
 }
@@ -196,32 +190,30 @@ function Search({ onView, onAdd, known = [] }: { onView: (name: string) => void;
   const mine = me?.account?.username?.toLowerCase()
   const kindOf = (name: string) => known.find((x) => x.name.toLowerCase() === name.toLowerCase())?.kind
   return (
-    <div className="friends-search">
-      <input value={q} onChange={(e) => (setQ(e.target.value), setFull(false))} onKeyDown={(e) => e.key === 'Enter' && setFull(true)} placeholder="Find a wizard" maxLength={16} aria-label="Find a wizard by name" autoComplete="off" spellCheck={false} enterKeyHint="search" />
+    <div className="fr-search">
+      <input value={q} onChange={(e) => (setQ(e.target.value), setFull(false))} onKeyDown={(e) => e.key === 'Enter' && setFull(true)} placeholder="Find a wizard by name" maxLength={16} aria-label="Find a wizard by name" autoComplete="off" spellCheck={false} enterKeyHint="search" />
       {res && (
-        <div className="info-card search-results">
-          {res.length === 0 && <p className="account-note">No wizards start with that.</p>}
+        <div className="box fr-results">
+          {res.length === 0 && <p className="pf-note">No wizards start with that.</p>}
           {res.map((x) => {
             const kind = kindOf(x.name)
             return (
-              <div key={x.name} className="friend-row">
-                <button className="friend-who" onClick={() => onView(x.name)} aria-label={`${x.name}'s profile`}>
-                  <Avatar name={x.name} />
-                  <span>
+              <div key={x.name} className="fr">
+                <button className="fr-who" onClick={() => onView(x.name)} aria-label={`${x.name}'s profile`}>
+                  <Avatar name={x.name} portrait={x.portrait} />
+                  <span className="n">
                     <b>{x.name}</b>
                     <small>{x.name.toLowerCase() === mine ? 'You' : kind === 'friend' ? 'Friend' : kind === 'outgoing' ? 'Request sent' : kind === 'incoming' ? 'Wants to be friends' : 'View profile'}</small>
                   </span>
                   {x.rating !== null && <RankBadge rating={x.rating} size={26} />}
                 </button>
                 {onAdd && !kind && x.name.toLowerCase() !== mine && (
-                  <div className="friend-acts">
-                    <button onClick={() => onAdd(x.name)}>Add</button>
-                  </div>
+                  <button className="rd-btn go" onClick={() => onAdd(x.name)}>Add</button>
                 )}
               </div>
             )
           })}
-          {!full && res.length >= SUGGEST && <p className="account-note">Press Enter for more.</p>}
+          {!full && res.length >= SUGGEST && <p className="pf-note">Press Enter for more.</p>}
         </div>
       )}
     </div>

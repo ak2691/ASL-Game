@@ -1,5 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import '@fontsource/barlow-condensed/500.css'
+import '@fontsource/barlow-condensed/700.css'
+import '@fontsource/barlow-condensed/800.css'
 import '@fontsource/rubik/400.css'
 import '@fontsource/rubik/500.css'
 import '@fontsource/rubik/700.css'
@@ -33,6 +36,10 @@ const preload = () => PRELOAD.forEach((src) => (new Image().src = src))
 if ('requestIdleCallback' in window) requestIdleCallback(preload, { timeout: 3000 })
 else setTimeout(preload, 1500)
 import './scrollHint'
+import './redesign.css'
+import './redesign-play.css'
+import './redesign-pages.css'
+import './redesign-profile.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

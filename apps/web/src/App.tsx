@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Hand } from './recognition'
 import { SpellPage, type Mode } from './SpellPage'
@@ -7,10 +7,14 @@ import { Spellbook } from './Spellbook'
 import { PrivacyPage } from './PrivacyPage'
 import { browserProblem } from './camera'
 import { SettingsPage } from './SettingsPage'
-import { HomeCorner } from './HomeCorner'
+import { GEAR, Icon } from './HomeCorner'
+import { Avatar } from './Avatar'
+import { BackdropDots } from './HomeBackdrop'
+import { rankOf } from './ranks'
+import { shapePoints } from './battle'
+import { SIGNATURE } from './spells'
 import { HomeBackdrop } from './HomeBackdrop'
-import { Portrait } from './Ladder'
-import { AccountChip, AccountPage } from './AccountPage'
+import { AccountPage } from './AccountPage'
 import { loadMe, useMe } from './account'
 import { FriendsPage } from './FriendsPage'
 import { dismissInvite, setFriendsOn, useFriends, waitingCount } from './friends'
@@ -74,83 +78,70 @@ export default function App() {
 type Page = Mode | 'guide' | 'privacy' | 'account' | 'friends' | 'settings'
 
 function Home({ slideTo }: { slideTo: (m: Page) => void }) {
+  const me = useMe()
+  const name = me?.account?.username
+  const rating = me?.ranked?.rating
+  // The real bot strokes from the game behind each sign (same wobble), fresh each visit.
+  const strokes = useMemo(() => Object.fromEntries(BANDS.map((b) => [b.page, shapePoints(SIGNATURE[b.el]).map((q, i) => (i ? 'L' : 'M') + (q.x * 40).toFixed(1) + ' ' + (q.y * 40).toFixed(1)).join(' ')])), [])
   return (
-    <main className="home">
-      {/* One row beside Spellbook and Settings on desktop; a column under each other on phones. */}
-      <div className="home-chips">
-        <FriendsChip onOpen={() => slideTo('friends')} />
-        <AccountChip onOpen={() => slideTo('account')} />
-      </div>
+    <main className="home home2">
+      <header className="h2-top">
+        {/* Clickable like on every other page; already home, so it does nothing. */}
+        <button className="rd-home h2-home" onClick={() => {}} aria-label="Home">
+          <img className="h2-logo" src="/logo-mark.svg" alt="" />
+          <h1>ABRACADUEL</h1>
+        </button>
+        <div className="h2-right">
+          <FriendsChip onOpen={() => slideTo('friends')} />
+          <button className="h2-icon" onClick={() => slideTo('settings')} aria-label="Settings" title="Settings">
+            <Icon d={GEAR} />
+          </button>
+          {me?.on && (
+            <button className="h2-acct" onClick={() => slideTo('account')}>
+              {name && <Avatar name={name} portrait={me.account?.portrait} />}
+              <span>
+                <b>{name ?? (me.account ? 'Make your wizard' : 'Sign in')}</b>
+                {name && <small>{rating != null ? rankOf(rating).label : 'Unranked'}</small>}
+              </span>
+            </button>
+          )}
+        </div>
+      </header>
       <InviteToast onJoin={() => slideTo('online')} />
-      <HomeCorner onGuide={() => slideTo('guide')} onSettings={() => slideTo('settings')} />
-      <div className="home-brand">
-        <img className="hero-logo" src="/logo.svg" alt="" />
-        <h1 className="logo">Abracaduel</h1>
-      </div>
-      {/* Modes as wide bars with a line saying what each is (reference: TETR.IO's menu), so the tower behind
-          stays visible. Fighting first, learning last. */}
-      <nav className="home-menu" aria-label="Game modes">
-        {MODES.map((m) => (
-          <button key={m.mode} className={`mode-bar mode-${m.mode}`} onClick={() => slideTo(m.mode)}>
-            <span className="mode-icon" aria-hidden="true">
-              {m.icon}
+      <BackdropDots />
+      <nav className="h2-bands" aria-label="Game modes">
+        {BANDS.map((b) => (
+          <button key={b.page} className={`band band-${b.cls}`} style={{ '--sign': `url(/asl/${b.el}.svg)` } as React.CSSProperties} onClick={() => slideTo(b.page)}>
+            <span className="glyph" aria-hidden="true">
+              <svg viewBox="0 0 40 40"><path d={strokes[b.page]} /></svg>
+              <span className="knock"><i /></span>
             </span>
-            <span className="mode-text">
-              <b>{m.name}</b>
-              <small>{m.line}</small>
+            <span className="txt">
+              <b>{b.name}</b>
+              <small>{b.line}</small>
             </span>
           </button>
         ))}
       </nav>
       {browserProblem() && <p className="home-browser">{browserProblem()}</p>}
-      <p className="home-privacy">
-        This game needs your camera. Your video stays on your device: it's never saved or shown to anyone.{' '}
-        <a href="#privacy" onClick={(e) => (e.preventDefault(), slideTo('privacy'))}>
-          Privacy
-        </a>
-      </p>
+      <footer className="h2-bot">
+        <span className="h2-hi">{name ? `Welcome, ${name}.` : 'Welcome, wizard.'}</span>
+        <span className="h2-priv">
+          Your video stays on your device: it's never saved or shown to anyone.{' '}
+          <a href="#privacy" onClick={(e) => (e.preventDefault(), slideTo('privacy'))}>Privacy</a>
+        </span>
+      </footer>
     </main>
   )
 }
 
-
-const ICON = { fill: 'none', stroke: 'currentColor', strokeWidth: 3, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
-/** The home menu, in order. Practice AI is "The Tower" (its floors are the ladder); Online is "Play" (was Duel). */
-const MODES: { mode: Mode; name: string; line: string; icon: React.ReactNode }[] = [
-  { mode: 'practice', name: 'The Tower', line: 'Climb its floors alone or with a friend', icon: <Portrait id="ascendant" /> },
-  {
-    mode: 'online',
-    name: 'Play',
-    line: 'Casual, Ranked or a custom game',
-    icon: (
-      <svg viewBox="0 0 40 40">
-        <path d="M8 32 L28 12 M12 32 L8 28 M32 32 L12 12 M28 32 L32 28" {...ICON} />
-        <path d="M28 12 l3 -6 l3 3 Z M12 12 l-3 -6 l-3 3 Z" fill="currentColor" />
-      </svg>
-    ),
-  },
-  {
-    mode: 'dummy',
-    name: 'Training dummy',
-    line: 'Practice your spells, no pressure',
-    icon: (
-      <svg viewBox="0 0 40 40">
-        <circle cx="20" cy="20" r="14" {...ICON} />
-        <circle cx="20" cy="20" r="7" {...ICON} />
-        <circle cx="20" cy="20" r="1.8" fill="currentColor" />
-      </svg>
-    ),
-  },
-  {
-    mode: 'tutorial',
-    name: 'Tutorial',
-    line: 'Learn to cast',
-    icon: (
-      <svg viewBox="0 0 40 40">
-        <path d="M6 10 Q13 7 20 11 Q27 7 34 10 L34 31 Q27 28 20 32 Q13 28 6 31 Z M20 11 V32" {...ICON} />
-      </svg>
-    ),
-  },
+/** The home bands, in order (approved mockup-bands3). Each mode's glyph is a hand sign. */
+const BANDS: { page: Page; cls: string; el: string; name: string; line: string }[] = [
+  { page: 'online', cls: 'play', el: 'F', name: 'PLAY', line: 'Casual, Ranked or a custom game' },
+  { page: 'practice', cls: 'tower', el: 'E', name: 'BOTS', line: 'Duel a wizard at your level' },
+  { page: 'dummy', cls: 'dummy', el: 'W', name: 'TRAINING DUMMY', line: 'Practice your spells, no pressure' },
+  { page: 'tutorial', cls: 'tut', el: 'L', name: 'TUTORIAL', line: 'Learn to cast' },
+  { page: 'guide', cls: 'book', el: 'I', name: 'SPELLBOOK', line: 'Every spell and how to cast it' },
 ]
 
 /** Home's Friends button (signed in): friend requests as a number; a party invite pops up by it. */

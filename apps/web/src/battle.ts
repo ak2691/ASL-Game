@@ -914,7 +914,7 @@ export class PracticeArena implements Arena {
     const els = el.length === 3 && el[0] === 'C' ? [el[1], el[2]] : [el]
     return els.reduce((t, e) => t + this.combat.powerOf('enemy', e, now), 0) / els.length
   }
-  /** Its strongest attack element (a heal's counterspell can be any element). */
+  /** Its strongest attack element (Dec 4: only Unholy stops a heal). */
   private freshestEl() {
     const now = this.clock
     return this.els.reduce((a, b) => (this.combat.powerOf('enemy', b, now) > this.combat.powerOf('enemy', a, now) ? b : a))
@@ -1074,7 +1074,7 @@ export class PracticeArena implements Arena {
     if (pc && this.reactAt === null && now >= pc.rollAt) {
       pc.rollAt = s.reroll ? now + s.reroll : Infinity // still charging later (a long heavy): roll again
       const combo = pc.el in COMBO_MIX
-      // heals: any element's counterspell stops them; combos: only a combo counterspell
+      // heals: only an Unholy counterspell stops them; combos: only a combo counterspell
       const counterable = combo ? !!s.comboCounter : pc.el === 'A' || (pc.el in BEATS && this.own.includes(beaterOf(pc.el)))
       // Spamming: the same element spamAt+ times in a row (counting this one) and it's ready for it.
       const h = this.history
@@ -1150,12 +1150,12 @@ export class PracticeArena implements Arena {
     const healing = this.reactTo === 'A'
     // Only if there's still something to counter: your charge, or (for a heal) a regen ticking.
     if (!(pc?.el === this.reactTo || (healing && this.combat.view(now).regen.player))) return
-    // A heal needs the full counterspell (any element); otherwise a quick interrupt or a circle.
+    // A heal needs the full Unholy counterspell (Dec 4); otherwise a quick interrupt or a circle.
     const mistake = Math.random() < s.miss
     const circle = this.guess === 'H' ? lerp(s.circle, 0.95, s.read) : this.guess === 'L' ? 0.1 : this.spam && s.read ? 0.85 : s.circle
     let shape = healing || Math.random() < circle ? 'circle' : 'jab'
     const vsCombo = this.reactTo in COMBO_MIX
-    let el = healing ? this.freshestEl() : vsCombo ? mixCounter(COMBO_MIX[this.reactTo].map(beaterOf)) : beaterOf(this.reactTo)
+    let el = healing ? 'U' : vsCombo ? mixCounter(COMBO_MIX[this.reactTo].map(beaterOf)) : beaterOf(this.reactTo)
     // Counters need COUNTER_CUTOFF power (Nov 26). Bots that watch power (smart or reading) don't try a weak one;
     // the intro bots still do, and it fails like yours.
     if ((s.smart >= 0.3 || s.read > 0) && this.counterPower(el, now) < COUNTER_CUTOFF) return

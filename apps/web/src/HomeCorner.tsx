@@ -5,8 +5,9 @@ export const Icon = ({ d }: { d: string }) => (
   </svg>
 )
 export const BOOK = 'M4 3h12a2 2 0 0 1 2 2v12H4z M7 3v14 M18 7h2v14H6v-4 M9 21v-2 M12.5 6.5l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z'
+/** Lucide's cog (Dec 4): the old gear read as a brightness icon. */
 export const GEAR =
-  'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'
+  'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z'
 
 export function HomeCorner({ onGuide, onSettings }: { onGuide: () => void; onSettings: () => void }) {
   return (
@@ -39,5 +40,21 @@ export function Chevron({ dir }: { dir: 'left' | 'right' }) {
     <svg className="chevron" viewBox="0 0 24 24" aria-hidden="true">
       <path d={dir === 'left' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
+  )
+}
+
+/** The top bar on every page (Dec 4 redesign): logo, name, where you are, and Back on the right. */
+export function PageTop({ crumb, color, onBack, back = 'Back', onHome = onBack, extra }: { crumb: string; color: string; onBack: () => void; back?: string; onHome?: () => void; extra?: React.ReactNode }) {
+  return (
+    <header className="rd-top">
+      {/* The logo and name go home, like Back on most pages. */}
+      <button className="rd-home" onClick={onHome} aria-label="Home">
+        <img className="rd-logo" src="/logo-mark.svg" alt="" />
+        <h1>ABRACADUEL</h1>
+      </button>
+      <span className="rd-crumb" style={{ color }}>{crumb}</span>
+      {extra}
+      <button className="rd-back" onClick={onBack}>{back}</button>
+    </header>
   )
 }

@@ -1,6 +1,7 @@
 // The spellbook (Nov 25): How to cast + Spell Info in one book. One spell per page: the drawing and sign on the
 // left, how to cast it and what it does on the right (a two-page spread on desktop, one page on a phone).
 // Ribbons jump to chapters; arrows, swipes and arrow keys turn pages. Numbers come from combat.ts.
+import { BeatWheel } from './BeatWheel'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   HEAL, REGEN, AEGIS_HP, AEGIS_MS, AEGIS_RETURN, GROUNDED_MS, COUNTER_DRAIN, TIDAL_WASH_CUTOFF, GLACIER_DMG, GLACIER_MS, GRAVE, MAGMA, PLASMA, STEAM_HIT, STEAM_MS, STEAM_SOAK, STORM, SUNFIRE, THERMAL,
@@ -11,7 +12,7 @@ import {
 import { COMBO, COMBO_CHARGES, COMBO_MIX, COMBO_SHAPE, COMBOS_ON, COUNTER, ELEMENTS, SIGNATURE } from './spells'
 import { SHAPE_PATHS, SHAPE_STARTS } from './shapePaths'
 import { loadDrawHand } from './settings'
-import { Chevron, HomeButton } from './HomeCorner'
+import { Chevron, PageTop } from './HomeCorner'
 import { iconPath, type RowIcon } from './statusIcons'
 
 const s = (ms: number) => `${ms / 1000} s`
@@ -70,16 +71,28 @@ const COMBO_DOES: Record<string, { dmg: number; does: string }> = {
   storm: { dmg: STORM.hit, does: `Storm on them: ${STORM.count} pulses of ${STORM.pulse}, on 0.35 s, off 0.6 s. A throw while it's on fizzles and costs them ${STORM.zap}.` },
   glacier: { dmg: GLACIER_DMG, does: `Arrives after ${s(GLACIER_MS)} and can't be parried. A Fire counterspell or a Fire + Ice combo counterspell stops it.` },
   twilight: { dmg: 0, does: `For ${s(TWILIGHT_MS)}, you take ${TWILIGHT_GUARD * 100}% less damage and they take +${TWILIGHT_EXPOSE * 100}%.` },
-  steam: { dmg: STEAM_HIT, does: `Their attacks miss until ${STEAM_SOAK} damage has missed, for up to ${s(STEAM_MS)}.` },
+  steam: { dmg: STEAM_HIT, does: `A cloud of steam blocks their attacks until it takes ${STEAM_SOAK} damage, for up to ${s(STEAM_MS)}.` },
   thermal: { dmg: THERMAL.hit, does: `Burns them for ${THERMAL.burn} and chills them: their next hit taken does +${THERMAL.chill * 100}%, for ${s(THERMAL.chillMs)}. The strongest chill.` },
   plasma: { dmg: PLASMA.hit, does: `Burns them for ${PLASMA.burn}, drops their elements and parry by up to ${(1 - PLASMA.cap) * 100}% power, and at ${PLASMA.cutoff * 100}% power or more knocks off their charge.` },
   sunfire: { dmg: SUNFIRE[0], does: `Burns them for ${SUNFIRE[1]} over 6 s and heals you the same.` },
   grave: { dmg: GRAVE.hit, does: `No healing or armor for them, for ${s(GRAVE.ms)}. A Heal clears it but heals nothing.` },
 }
 
+/** A spell's direct damage, for the Tutorial's spell pages (null: it does no direct damage). */
+export function spellDamage(el: string, shape: string): number | null {
+  if (shape === 'circle') return null
+  if (shape === 'line') return PUNCH[el]?.[0] ?? null
+  if (shape === 'h') return PUNCH[el]?.[1] ?? null
+  if (COMBO_DOES[el]) return COMBO_DOES[el].dmg || null
+  if (el === 'U' && shape === 'scythe') return DOOM_DMG
+  if (el === 'U' && shape === 'blade') return EXECUTE.base
+  if (SIGS[el] && el !== 'A' && el !== 'U') return SIGS[el].dmg
+  return null
+}
+
 const MAGIC: { el: 'A' | 'U'; shape: string; name: string; does: string; chips: string[] }[] = [
   { el: 'A', shape: 'star', name: 'Heal', does: 'Heals you at once. At 100% Angelic power, it also clears your curses. Under a Grave, it clears the Grave and heals nothing.', chips: [`+${HEAL} HP`, `Next hit +${BLESS.bonus * 100}% for ${s(BLESS.ms)}`] },
-  { el: 'A', shape: 'hourglass', name: 'Regen', does: 'Heals you over 2.5 s, more than Heal. A counterspell ends it.', chips: [`+${REGEN.amount * REGEN.ticks} HP`, '2.5 s'] },
+  { el: 'A', shape: 'hourglass', name: 'Regen', does: 'Heals you over 2.5 s, more than Heal. An Unholy counterspell ends it.', chips: [`+${REGEN.amount * REGEN.ticks} HP`, '2.5 s'] },
   { el: 'A', shape: 'aegis', name: 'Aegis', does: `Stores the direct hits you take. Push with nothing readied to send ${AEGIS_RETURN * 100}% of it back. An Unholy counterspell shatters it onto you.`, chips: [`Stores up to ${AEGIS_HP}`, s(AEGIS_MS)] },
   { el: 'U', shape: 'scythe', name: 'Doom', does: `They take ${DOOM_DMG} unless they throw a spell at ${DOOM_LIFT * 100}%+ power within ${s(DOOM_MS)}.`, chips: [`${DOOM_DMG} dmg`, s(DOOM_MS)] },
   { el: 'U', shape: 'veil', name: 'Shroud', does: "Hides your charge and drawing from them.", chips: [s(SHROUD_MS)] },
@@ -118,6 +131,17 @@ const ThrowArt = () => {
     </div>
   )
 }
+/** Slow spell: the open hand pulls back (smaller), holds while a ring fills, then pushes forward. */
+export const SlowArt = () => (
+  <div className="book-slow" style={{ color: ELEMENTS.E.color }}>
+    <span className="book-slow-hand">
+      <Hand kind="open" flip={!isDrawRight()} size={110} />
+    </span>
+    <svg className="book-slow-ring" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="17" pathLength={1} />
+    </svg>
+  </div>
+)
 /** Power: the same chips a fight shows on your status row (only elements below full power appear). */
 const powerArt = (
   <div className="book-power-demo">
@@ -148,32 +172,6 @@ const DrawDemo = () => {
   )
 }
 
-const cycle = (
-  <div className="book-cycle-wrap">
-    <div className="book-cycle">
-      {['W', 'F', 'I', 'E', 'L'].map((l, k) => (
-        <span key={l} className="book-cycle-item">
-          {k > 0 && <b className="book-arrow">→</b>}
-          <span style={{ color: ELEMENTS[l].color }}>
-            <Sign l={l} size={56} />
-            <small>{ELEMENTS[l].name}</small>
-          </span>
-        </span>
-      ))}
-    </div>
-    <div className="book-cycle">
-      <span style={{ color: ELEMENTS.A.color }}>
-        <Sign l="A" size={56} />
-        <small>Angelic</small>
-      </span>
-      <b className="book-arrow">⇄</b>
-      <span style={{ color: ELEMENTS.U.color }}>
-        <Sign l="U" size={56} />
-        <small>Unholy</small>
-      </span>
-    </div>
-  </div>
-)
 
 /** A status as the fight shows it: its icon (red edge bad, green good), one effect line, then labeled numbers
  *  (stat-line style, like a MOBA tooltip: plans/ and memory "text style"). */
@@ -214,14 +212,14 @@ const GROUPS: { name: string; rows: StatusInfo[] }[] = [
       { icon: 'grounded', name: 'Grounded', effect: 'Your power stops coming back.', stats: [`Up to ${s(GROUNDED_MS.quake)}`, 'From: Earth'] },
       { icon: 'soaked', name: 'Soaked', effect: `The next Lightning hit does +${SOAK.bonus * 100}%.`, stats: [s(SOAK.ms), 'From: Water'] },
       { icon: 'exposed', name: 'Exposed', effect: `Take +${TWILIGHT_EXPOSE * 100}% damage.`, stats: [s(TWILIGHT_MS), 'From: Twilight'] },
-      { icon: 'fog', name: 'Fogged', effect: 'Your attacks miss.', stats: [`${s(STEAM_MS)} or ${STEAM_SOAK} damage`, 'From: Steam'] },
+      { icon: 'fog', name: 'Fogged', effect: 'Your attacks miss.', stats: [`${s(STEAM_MS)}, or until it takes ${STEAM_SOAK} damage`, 'From: Steam'] },
       { icon: 'noHeal', name: 'Grave', effect: 'No healing or armor.', stats: [s(GRAVE.ms), 'From: Grave'] },
     ],
   },
   {
     name: 'Buffs',
     rows: [
-      { icon: 'regen', name: 'Regenerating', effect: `Heals ${REGEN.amount} every 0.5 s.`, stats: [`${(REGEN.ticks * 0.5).toString()} s`, 'Ended by a counterspell', 'From: Hourglass'], good: true },
+      { icon: 'regen', name: 'Regenerating', effect: `Heals ${REGEN.amount} every 0.5 s.`, stats: [`${(REGEN.ticks * 0.5).toString()} s`, 'Ended by an Unholy counterspell', 'From: Hourglass'], good: true },
       { icon: 'aegis', name: 'Aegis', effect: `Stores up to ${AEGIS_HP} of the hits you take. Push to send ${AEGIS_RETURN * 100}% back.`, stats: [s(AEGIS_MS), 'From: Aegis'], good: true },
       { icon: 'blessed', name: 'Blessed', effect: `Your next hit does +${BLESS.bonus * 100}%.`, stats: [s(BLESS.ms), 'From: Heal'], good: true },
       { icon: 'guard', name: 'Guarded', effect: `Take ${TWILIGHT_GUARD * 100}% less damage.`, stats: [s(TWILIGHT_MS), 'From: Twilight'], good: true },
@@ -298,8 +296,8 @@ const PAGES: Page[] = [
   { ch: 'basics', title: 'Charge', art: <div className="book-signs wrap">{[...ATTACK_ELS, 'A', 'U'].map((l) => <span key={l} className="book-sign-cap" style={{ color: ELEMENTS[l].color }}><Sign l={l} size={68} /><small>{ELEMENTS[l].name}</small></span>)}</div>, how: 'Sign a letter with one hand and hold it.', does: 'Your hand charges with that element. Open all five fingers and hold to drop it.' },
   { ch: 'basics', title: 'Draw', art: <DrawDemo />, how: "Keep holding the letter. Trace a shape with your other hand's index finger.", does: 'Open your signing hand to finish. The yellow dot is one place to start: any start or direction works.' },
   { ch: 'basics', title: 'Throw', art: <ThrowArt />, how: 'Open your signing hand to a 5, then push it quickly at the camera.', does: `A slow drift doesn't count. Push within ${s(READY_LIFE_MS)} of drawing, or the spell fizzles.` },
-  { ch: 'basics', title: 'Slow spell', art: <ThrowArt />, how: `With a heavy or bigger attack ready, pull your signing hand back, hold, then push.`, does: `The longer you hold, from ${s(LOB_MIN_MS)} up to ${s(LOB_PULL_MS)}, the slower it flies. Same damage: it lets you choose when it lands, after your next spell or off the timing they parry on. For example: throw a slow Execute, then an Earth light. The light lands first and grounds them, a curse, so Execute hits for ${EXECUTE.cursed} instead of ${EXECUTE.base}. A ring fills on your hand while you hold, and your opponent sees it on your drawing. Can't slow: lights, counterspells, Angelic spells, Shroud, Twilight or Glacier.`, chips: [`Up to ${LOB_FLY}× slower`, `Parry window up to +${LOB_PARRY_MS} ms`] },
-  { ch: 'basics', title: 'Who beats who', art: cycle, how: 'Each element beats the next one, round the circle. Angelic and Unholy beat each other.', does: 'Counter with the element that beats theirs.' },
+  { ch: 'basics', title: 'Slow spell', art: <SlowArt />, how: `With a heavy or bigger attack ready, pull your signing hand back, hold, then push.`, does: `Hold ${s(LOB_MIN_MS)} to ${s(LOB_PULL_MS)}: the longer, the slower it flies. Same damage, but you pick when it lands. A ring fills on your hand, and they see it too. Example: a slow Execute, then an Earth light. The light lands first and grounds them, so Execute hits for ${EXECUTE.cursed}, not ${EXECUTE.base}. Can't slow: lights, counterspells, Angelic, Shroud, Twilight, Glacier.`, chips: [`Up to ${LOB_FLY}× slower`, `Parry window up to +${LOB_PARRY_MS} ms`] },
+  { ch: 'basics', title: 'What beats what', art: <BeatWheel />, how: 'Each element beats the next one, round the circle. Angelic and Unholy beat each other.', does: 'Counter with the element that beats theirs.' },
   ...ATTACK_ELS.flatMap((el): Page[] => [
     { ch: 'elements', title: `${ELEMENTS[el].name} light`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="line" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw one line.`, does: ATTACK_DOES[el](0), chips: [`${PUNCH[el][0]} dmg`, 'Fast'] },
     { ch: 'elements', title: `${ELEMENTS[el].name} heavy`, color: ELEMENTS[el].color, art: <SignShape signs={[el]} shape="h" color={ELEMENTS[el].color} />, how: `Sign ${el}, draw an H.`, does: ATTACK_DOES[el](1), chips: [`${PUNCH[el][1]} dmg`, 'Slower'] },
@@ -317,7 +315,7 @@ const PAGES: Page[] = [
         chips: COMBO_DOES[c].dmg ? [`${COMBO_DOES[c].dmg} dmg`] : [],
       }))
     : []),
-  { ch: 'defense', title: 'Counterspell', art: <SignShape signs={['W']} shape={COUNTER} color={ELEMENTS.W.color} />, how: 'They charge Fire? Water beats Fire: sign W, draw a circle with a diagonal line through it, push.', does: `If they still hold the element yours beats, they're stunned until your next hit, up to ${s(COUNTER_SILENCE_MS)}, and that element loses ${COUNTER_DRAIN * POWER_STEP * 100}% power. Any element's counterspell stops a heal.`, chips: [`Stun up to ${s(COUNTER_SILENCE_MS)}`, `Needs ${COUNTER_CUTOFF * 100}%+ power`, `Power −${POWER_STEP * 50}%`] },
+  { ch: 'defense', title: 'Counterspell', art: <SignShape signs={['W']} shape={COUNTER} color={ELEMENTS.W.color} />, how: 'They charge Fire? Water beats Fire: sign W, draw a circle with a diagonal line through it, push.', does: `If they still hold the element yours beats, they're stunned until your next hit, up to ${s(COUNTER_SILENCE_MS)}, and that element loses ${COUNTER_DRAIN * POWER_STEP * 100}% power. An Unholy counterspell also stops a heal, even one already ticking.`, chips: [`Stun up to ${s(COUNTER_SILENCE_MS)}`, `Needs ${COUNTER_CUTOFF * 100}%+ power`, `Power −${POWER_STEP * 50}%`] },
   { ch: 'defense', title: 'Parry', art: parryArt, how: `Push both hands at the camera in the last ${PARRY_WINDOWS.light} ms before a spell hits you (heavies ${PARRY_WINDOWS.heavy} ms, signatures ${PARRY_WINDOWS.signature} ms, combos ${PARRY_WINDOWS.combo} ms).`, does: `Parried spells fly back at the caster. Spells landing together are all caught by one push: a Double parry. Parry timer in the Training dummy shows that moment. Each parry, hit or miss, lowers your parry's power ${POWER_STEP * 100}%: at 70%, 70% goes back and 30% hits you.`, chips: [`Miss: stagger ${s(PARRY_MISS_MS)}`] },
   { ch: 'status', title: 'Power', art: powerArt, how: "Each cast, counters included, lowers that element's power.", does: `At 70%, a ${PUNCH.E[1]} damage heavy does ${Math.round(PUNCH.E[1] * 0.7)}. Burns, chills and heals shrink too. Earth hits stop it coming back for a while.`, chips: [`-${POWER_STEP * 100}% a throw`, `-${POWER_STEP * 50}% light, Angelic or counterspell`, `Lowest ${POWER_FLOOR * 100}%`, `+${POWER_STEP * 100}% every ${s(POWER_DECAY_MS)}`] },
   { ch: 'status', title: 'Statuses', art: null, spread: (ch) => <StatusSpread ch={ch} />, how: 'Icons under each health bar. Red edge hurts you, green helps.', does: 'The bar under an icon is its time left. Low-power spells give weaker, shorter statuses. A full-power Heal clears curses.' },
@@ -369,60 +367,65 @@ export function Spellbook({ onHome, inMatch }: { onHome: () => void; inMatch?: b
   }, [p.ch])
   return (
     <main className={`page info-page book-page ${inMatch ? 'in-match' : ''}`}>
-      <div className="info-top">
-        <h1 className="logo">Spellbook</h1>
-        <HomeButton onClick={onHome} back={inMatch} />
-      </div>
-      <nav className="book-ribbons" aria-label="Chapters" ref={ribbons}>
-        {CHAPTERS.map((c) => (
-          <button key={c.id} className={c.id === p.ch ? 'on' : ''} style={{ background: c.color }} onClick={() => go(PAGES.findIndex((q) => q.ch === c.id))}>
-            {c.name}
-          </button>
-        ))}
-      </nav>
-      <section
-        className="book"
-        onPointerDown={(e) => (swipe.current = e.clientX)}
-        onPointerUp={(e) => {
-          if (swipe.current === null) return
-          const dx = e.clientX - swipe.current
-          swipe.current = null
-          if (Math.abs(dx) > 50) go(i + (dx < 0 ? 1 : -1))
-        }}
-      >
-        <div className="book-spread" key={i}>
-          {p.spread ? p.spread(ch) : (
-          <>
-          <div className="book-leaf left">
-            <span className="book-chapter" style={{ background: ch.color }}>{ch.name}</span>
-            {p.art}
-          </div>
-          <div className="book-leaf right">
-            <h2 style={{ color: p.color }}>{p.title}</h2>
-            <p className="book-how">{p.how}</p>
-            <p className="book-does">{p.does}</p>
-            {!!p.chips?.length && (
-              <div className="book-chips">
-                {p.chips.map((c) => (
-                  <span key={c}>{c}</span>
-                ))}
-              </div>
-            )}
-          </div>
-          </>
+      <PageTop crumb="Spellbook" color="#bfeaff" onBack={onHome} back={inMatch ? 'Back' : 'Home'} />
+      {/* Approved mockup-spellbook (Dec 4): chapters, the chapter's entries, then the open entry. */}
+      <div className="sb-cols">
+        <nav className="sb-chaps" aria-label="Chapters" ref={ribbons}>
+          {CHAPTERS.map((c) => (
+            <button key={c.id} className={`sb-chap ${c.id === p.ch ? 'on' : ''}`} style={{ '--c': c.color } as React.CSSProperties} onClick={() => go(PAGES.findIndex((q) => q.ch === c.id))}>
+              <b>{c.name}</b>
+              <span>{PAGES.filter((q) => q.ch === c.id).length}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="sb-list">
+          {PAGES.map((q, k) =>
+            q.ch !== p.ch ? null : (
+              <button key={k} className={`sb-ent ${k === i ? 'on' : ''}`} style={{ '--c': q.color ?? ch.color } as React.CSSProperties} onClick={() => go(k)}>
+                <b>{q.title}</b>
+              </button>
+            ),
           )}
         </div>
-      </section>
-      <div className="book-nav">
-        <button className="small" onClick={() => go(i - 1)} disabled={i === 0} aria-label="Previous page">
-          <Chevron dir="left" />
-        </button>
-        <span>
-          {i + 1} / {PAGES.length}
-        </span>
-        <button className="small" onClick={() => go(i + 1)} disabled={i === PAGES.length - 1} aria-label="Next page">
-          <Chevron dir="right" />
-        </button>
+        <section
+          className="sb-det"
+          style={{ '--c': p.color ?? ch.color } as React.CSSProperties}
+          key={i}
+          onPointerDown={(e) => (swipe.current = e.pointerType === 'touch' ? e.clientX : null)}
+          onPointerUp={(e) => {
+            if (swipe.current === null) return
+            const dx = e.clientX - swipe.current
+            swipe.current = null
+            if (Math.abs(dx) > 50) go(i + (dx < 0 ? 1 : -1))
+          }}
+        >
+          {p.spread ? (
+            <div className="sb-spread">{p.spread(ch)}</div>
+          ) : (
+            <>
+              <div className="sb-art">{p.art}</div>
+              <h2>{p.title}</h2>
+              <p className="sb-how">{p.how}</p>
+              <p className="sb-does">{p.does}</p>
+              {!!p.chips?.length && (
+                <div className="sb-stats">
+                  {p.chips.map((c) => (
+                    <span key={c}>{c}</span>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          <div className="sb-foot">
+            <button onClick={() => go(i - 1)} disabled={i === 0} aria-label="Previous page">
+              <Chevron dir="left" />
+            </button>
+            <span>{i + 1} of {PAGES.length}</span>
+            <button onClick={() => go(i + 1)} disabled={i === PAGES.length - 1} aria-label="Next page">
+              <Chevron dir="right" />
+            </button>
+          </div>
+        </section>
       </div>
     </main>
   )

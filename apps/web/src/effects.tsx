@@ -124,6 +124,7 @@ function FlyingBolt({ b, team }: { b: Bolt; team: boolean }) {
   const aside = path && b.to !== 'player' && b.by !== 'player' // not yours, not at you: smaller, out of the way
   return (
     <div ref={ref} className={`bolt from-${b.from} ${b.kind} tier-${b.tier} el-${b.el} ${path ? 'path' : ''} ${aside ? 'aside' : ''}`} style={{ color: b.color, '--fly': `${b.fly}ms`, animationDelay: `-${since}ms`, ...path } as Vars}>
+      <i className="speedlines" aria-hidden="true" />
       <Projectile b={b} />
     </div>
   )
@@ -577,6 +578,19 @@ function Impact({ b, landed = false }: { b: Bolt; landed?: boolean }) {
       add('p wisp', { '--dx': `${Math.cos(a) * dist}px`, '--dy': `${Math.sin(a) * dist}px`, '--s': `${8 + r() * 14}px`, '--d': d(r() * 150), '--t': `${900 + r() * 600}ms` })
     }
 
+  // Approved VFX pass (Dec 4, mockup-vfx "Adjusted"): a 2-frame white-then-dark flash, thin burst lines, diamond
+  // sparks and 4-point stars on every landed hit. No ring.
+  if (b.kind === 'hit') {
+    add('hitflash', { '--d': d() })
+    const lines = b.tier === 'light' ? 8 : b.tier === 'heavy' ? 12 : 16
+    for (let i = 0; i < lines; i++) add('burst', { '--rot': `${(i / lines) * 360 + r() * 14}deg`, '--len': `${70 + r() * (b.tier === 'light' ? 60 : 130)}px`, '--d': d(r() * 30) })
+    const sparks = b.tier === 'light' ? 5 : b.tier === 'heavy' ? 9 : 14
+    for (let i = 0; i < sparks; i++) {
+      const a = r() * Math.PI * 2
+      const dist = 50 + r() * (b.tier === 'light' ? 90 : 170)
+      add(r() < 0.6 ? 'p diamond' : 'p star4', { '--dx': `${Math.cos(a) * dist}px`, '--dy': `${Math.sin(a) * dist}px`, '--s': `${6 + r() * 10}px`, '--d': d(r() * 60), '--t': `${380 + r() * 280}ms` })
+    }
+  }
   if (b.tier === 'signature' && b.kind === 'hit') signature(b, r, parts)
   if (b.kind !== 'counter') special(b, r, parts, delay)
 

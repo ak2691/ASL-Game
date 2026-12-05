@@ -1,34 +1,21 @@
 // Play (was Duel): Casual, Ranked, Custom. Custom is the room codes as before; Casual and Ranked are the queues
 // (plans/accounts.md "Matchmaking", mockup 4). Memoized: the page behind redraws every UI tick.
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import type { OnlineArena, Queue } from './online'
 import type { PartyInfo } from './protocol'
 import { dismissInvite, useFriends } from './friends'
-import { useMe, type Standing } from './account'
-import { PLACEMENTS, RANKED_UNLOCK, TIERS, rankOf } from './ranks'
+import { loadProfile, useMe } from './account'
+import { PLACEMENTS, TIERS, rankOf } from './ranks'
 import { Avatar } from './Avatar'
+import { PageTop } from './HomeCorner'
 
 export type PlayTab = 'casual' | 'ranked' | 'custom'
-const TAB_KEY = 'play-tab'
 /** Ranked is off for now (Nov 30): the rules are still changing. The server refuses Ranked queues too. */
 export const RANKED_ON = false
-const TABS: { id: PlayTab; name: string }[] = [
-  { id: 'casual', name: 'Casual' },
-  ...(RANKED_ON ? [{ id: 'ranked' as PlayTab, name: 'Ranked' }] : []),
-  { id: 'custom', name: 'Custom' },
-]
 
-function savedTab(): PlayTab {
-  try {
-    const t = localStorage.getItem(TAB_KEY)
-    return (t === 'ranked' && RANKED_ON) || t === 'custom' ? t : 'casual'
-  } catch {
-    return 'casual'
-  }
-}
-
-/** Props are all stable (the arena, a state setter, a ref-backed callback) or change only on input, so the
- *  page's UI tick never redraws this. */
+/** Play v3 (approved mockup-play3, Dec 4): three mode tiles (Casual and Ranked show your record), then a page
+ *  per mode: Casual's Queue 1v1 / Queue 2v2, Custom's Join a room / Create a room. The party lives in the top
+ *  bar. Memoized: the page behind redraws every UI tick; props are stable or change only on input. */
 export const PlayMenu = memo(function PlayMenu(props: {
   arena: OnlineArena | null
   joinCode: string
@@ -36,10 +23,10 @@ export const PlayMenu = memo(function PlayMenu(props: {
   onSignIn?: () => void
   queue: Queue // changes only when the server says so
   onFind: (mode: 'casual' | 'ranked', size: '1v1' | '2v2') => void
-  you: string | null // your name as others see it (a guest's is "Guest48213")
   party: PartyInfo | null // changes only when the server says so
+  onHome: () => void
 }) {
-  const { arena, joinCode, setJoinCode, onSignIn, queue, onFind, you, party } = props
+  const { arena, joinCode, setJoinCode, queue, onFind, party, onHome } = props
   // While searching or answering a match: its own timer (the page behind doesn't redraw this).
   const [, tick] = useState(0)
   useEffect(() => {
@@ -47,172 +34,258 @@ export const PlayMenu = memo(function PlayMenu(props: {
     const id = setInterval(() => tick((n) => n + 1), 250)
     return () => clearInterval(id)
   }, [queue.state])
-  const [tab, setTab] = useState<PlayTab>(savedTab)
-  const [picked, setSize] = useState<'1v1' | '2v2'>('1v1')
-  const size = party && party.members.length > 1 ? '2v2' : picked // a party of 2 plays 2v2
-  if (queue.state === 'found') return <MatchFound queue={queue} arena={arena} />
-  const pick = (t: PlayTab) => {
-    setTab(t)
-    try {
-      localStorage.setItem(TAB_KEY, t)
-    } catch {
-      /* fine */
-    }
+  const [view, setView] = useState<'modes' | PlayTab>(queue.state !== 'off' ? 'casual' : 'modes')
+  const rec = useRecord()
+  const duo = !!party && party.members.length > 1
+  const follower = duo && !party.members.find((m) => m.you)?.leader
+  const crumb = view === 'casual' ? 'Casual' : view === 'ranked' ? 'Ranked' : view === 'custom' ? 'Custom' : 'Play'
+  const color = view === 'custom' ? '#8fd8ff' : view === 'ranked' ? '#ffe14d' : '#ff8a4a'
+  const back = () => {
+    if (view === 'modes') return onHome()
+    if (queue.state === 'searching') arena?.cancelMatch()
+    setView('modes')
   }
-  return (
-    <div className="play-menu">
-      <div className="play-tabs" role="tablist" aria-label="Game type">
-        {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => pick(t.id)}>
-            {t.name}
-          </button>
-        ))}
-      </div>
-      {tab === 'custom' ? (
-        <div className="play-panel" role="tabpanel">
-          <b className="lobby-title">Custom game</b>
-          <div className="lobby-join">
-            <form
-              className="row"
-              onSubmit={(e) => {
-                e.preventDefault()
-                arena?.join(joinCode)
-              }}
-            >
-              <input className="code-input" value={joinCode} maxLength={4} placeholder="CODE" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" aria-label="Room code" onChange={(e) => setJoinCode(e.target.value.toUpperCase())} />
-              <button type="submit" disabled={joinCode.length !== 4}>
-                Join
-              </button>
-            </form>
-            <span className="sub-line">or</span>
-            <button onClick={() => arena?.create()}>Create room</button>
-          </div>
+  const recLine = (r: { wins: number; losses: number } | null) => (
+    <div className="pm-facts">
+      {r && (
+        <div className="pm-fact">
+          Your record <b>{r.wins} W</b> <b className="l">{r.losses} L</b>
         </div>
-      ) : (
-        <>
-          <QueuePanel ranked={tab === 'ranked'} size={size} setSize={setSize} onSignIn={onSignIn} queue={queue} arena={arena} onFind={onFind} you={you} party={party} />
-          <PartyPanel party={party} arena={arena} />
-        </>
       )}
     </div>
   )
+  return (
+    <div className="play2 play3">
+      <PageTop crumb={crumb} color={color} onBack={back} onHome={onHome} extra={<PartyBar party={party} arena={arena} />} />
+      <div className="p3-pg">
+        {view === 'modes' && (
+          <div className="p3-tiles three">
+            <button className="p3-tile" style={{ '--c': '#ff8a4a', '--sign': 'url(/asl/F.svg)' } as React.CSSProperties} onClick={() => setView('casual')}>
+              <i className="big" />
+              <h2>Casual</h2>
+              <div className="what">Queue 1v1 or 2v2. No rating.</div>
+              {recLine(rec?.casual ?? null)}
+            </button>
+            <button className={`p3-tile ${RANKED_ON ? '' : 'off'}`} disabled={!RANKED_ON} style={{ '--c': '#ffe14d', '--sign': 'url(/asl/L.svg)' } as React.CSSProperties} onClick={() => setView('ranked')}>
+              <i className="big" />
+              <h2>Ranked</h2>
+              <div className="what">Climb the ranks.</div>
+              {recLine(rec?.ranked ?? null)}
+              {!RANKED_ON && <span className="pm-soon">Coming soon</span>}
+            </button>
+            <button className="p3-tile" style={{ '--c': '#8fd8ff', '--sign': 'url(/asl/I.svg)' } as React.CSSProperties} onClick={() => setView('custom')}>
+              <i className="big" />
+              <h2>Custom</h2>
+              <div className="what">Play friends with a room code. Up to 4, you set the HP.</div>
+            </button>
+          </div>
+        )}
+        {(view === 'casual' || view === 'ranked') && (
+          <div className="p3-tiles two">
+            {(['1v1', '2v2'] as const).map((size) => {
+              const mode = view === 'ranked' ? 'ranked' : 'casual'
+              const mine = queue.state === 'searching' && queue.size === size
+              const cant = (duo && size === '1v1') || follower
+              return (
+                <div key={size} className={`p3-tile ${cant ? 'off' : ''}`} style={{ '--c': view === 'ranked' ? '#ffe14d' : '#ff8a4a', '--sign': `url(/hands/asl-${size === '1v1' ? 'one' : 'two'}.svg)` } as React.CSSProperties}>
+                  <i className="big" />
+                  <h2>{size}</h2>
+                  <div className="what">{size === '1v1' ? 'You against one wizard.' : 'You and a teammate against two. Your party plays together.'}</div>
+                  <div className="pm-facts">
+                    {mine ? (
+                      <div className="pm-queue">
+                        <b>{clockText(performance.now() - queue.since)}</b>
+                        <span>In queue</span>
+                        <button className="rd-btn" onClick={() => arena?.cancelMatch()}>Cancel</button>
+                      </div>
+                    ) : (
+                      <button className="rd-btn pm-go" disabled={cant || queue.state === 'searching'} onClick={() => onFind(mode, size)}>
+                        Queue {size}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+        {(view === 'casual' || view === 'ranked') && (follower || (queue.state === 'off' && queue.note)) && (
+          <p className="p3-note">{follower ? 'Your party leader queues.' : queue.state === 'off' ? queue.note : ''}</p>
+        )}
+        {view === 'custom' && (
+          <div className="p3-tiles two">
+            <div className="p3-tile" style={{ '--c': '#8fd8ff', '--sign': 'url(/hands/asl-four.svg)' } as React.CSSProperties}>
+              <i className="big" />
+              <h2>Join a room</h2>
+              <div className="what">Type the 4-letter code a friend sent you.</div>
+              <form
+                className="pm-facts pm-code"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  arena?.join(joinCode)
+                }}
+              >
+                <input value={joinCode} maxLength={4} placeholder="Room code" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" aria-label="Room code" onChange={(e) => setJoinCode(e.target.value.toUpperCase())} />
+                <button className="rd-btn pm-go" type="submit" disabled={joinCode.length !== 4}>Join</button>
+              </form>
+            </div>
+            <div className="p3-tile" style={{ '--c': '#8fd8ff', '--sign': 'url(/asl/C.svg)' } as React.CSSProperties}>
+              <i className="big" />
+              <h2>Create a room</h2>
+              <div className="what">Get a code to share. Up to 4 players. You set the HP.</div>
+              <div className="pm-facts">
+                <button className="rd-btn pm-go" onClick={() => arena?.create()}>Create room</button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+      {queue.state === 'found' && <MatchFound queue={queue} arena={arena} />}
+    </div>
+  )
 })
+
+/** Your Casual and Ranked record (wins and losses), from your own profile; null while loading or signed out. */
+function useRecord() {
+  const me = useMe()
+  const name = me?.account?.username ?? null
+  const [rec, setRec] = useState<{ casual: { wins: number; losses: number }; ranked: { wins: number; losses: number } } | null>(null)
+  useEffect(() => {
+    if (!name) return setRec(null)
+    let live = true
+    void loadProfile(name).then((p) => {
+      if (live && typeof p !== 'string') setRec({ casual: p.record.casual, ranked: p.record.ranked })
+    })
+    return () => void (live = false)
+  }, [name])
+  return rec
+}
 
 const clockText = (ms: number) => {
   const s = Math.floor(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-/** Everyone has ACCEPT time to say yes (mockup 5). 2v2: your team on the left. */
+/** Match found (approved mockup): only you and your own party are shown; everyone else is a "?" until the
+ *  match starts (the server doesn't send their names either), so nobody can dodge. */
 function MatchFound({ queue, arena }: { queue: Extract<Queue, { state: 'found' }>; arena: OnlineArena | null }) {
   const me = useMe()
   const left = Math.max(0, queue.endsAt - performance.now())
   const allies = queue.others.filter((o) => o.ally)
   const foes = queue.others.filter((o) => !o.ally)
-  const card = (key: string, avatarName: string | null, name: string, ok: boolean) => (
-    <span key={key}>
-      <Avatar name={avatarName} />
-      <b>{name}</b>
-      <small>{ok ? 'Accepted' : 'Waiting'}</small>
-    </span>
+  const total = queue.others.length + 1
+  const done = queue.others.filter((o) => o.accepted).length + (queue.you ? 1 : 0)
+  const slot = (key: string, name: string | null, ok: boolean, anon: boolean) => (
+    <span key={key} className={`p2-slot ${anon ? 'anon' : ''} ${ok ? 'ok' : ''}`}>{!anon && <Avatar name={name} />}</span>
   )
   return (
-    <div className="play-menu">
-      <div className="match-found" role="alertdialog" aria-label="Match found">
-        <b className="lobby-title">Match found!</b>
-        <div className={`match-vs ${foes.length > 1 ? 'two' : ''}`}>
-          <div className="match-team">
-            {card('you', me?.account?.username ?? null, 'You', queue.you)}
-            {allies.map((o, i) => card(`a${i}`, o.name, o.name ?? 'A guest', o.accepted))}
+    <div className="p2-found" role="alertdialog" aria-label="Match found">
+      <div className="fbox">
+        <h2>Match found</h2>
+        <div className="vs">
+          <div className="side1">
+            {slot('you', me?.account?.username ?? 'you', queue.you, false)}
+            {allies.map((o, i) => slot(`a${i}`, o.name, o.accepted, !o.name))}
           </div>
-          <b className="match-vs-mark">VS</b>
-          <div className="match-team">{foes.map((o, i) => card(`f${i}`, o.name, o.name ?? 'A guest', o.accepted))}</div>
+          <em>VS</em>
+          <div className="side2">{foes.map((_, i) => slot(`f${i}`, null, foes[i].accepted, true))}</div>
         </div>
-        <div className="match-bar" aria-hidden="true">
-          <i style={{ width: `${(left / 10000) * 100}%` }} />
+        <div className="acc">
+          <button className="rd-btn main" disabled={queue.you} onClick={() => arena?.acceptMatch()}>{queue.you ? 'Accepted' : 'Accept'}</button>
+          <div className="tm"><i style={{ width: `${(left / 10000) * 100}%` }} /></div>
+          <div className="cnt"><span>{done} of {total} accepted</span><b>{Math.ceil(left / 1000)} s</b></div>
         </div>
-        {queue.you ? (
-          <p className="play-line">Waiting for everyone to accept. {Math.ceil(left / 1000)} s left.</p>
-        ) : (
-          <div className="match-buttons">
-            <button className="match-decline" onClick={() => arena?.declineMatch()}>
-              Decline
-            </button>
-            <button className="match-accept" onClick={() => arena?.acceptMatch()}>
-              Accept
-            </button>
-          </div>
-        )}
       </div>
     </div>
   )
 }
 
-/** Your party: make one and share its code, or join a friend's. The leader finds 2v2 matches for both. */
-function PartyPanel({ party, arena }: { party: PartyInfo | null; arena: OnlineArena | null }) {
+/** The party, in the top bar (Dec 4): your square, then your partner or a + that opens a small box: your code
+ *  to share, or a friend's code to join. A party invite from a friend shows in the same box. */
+export function PartyBar({ party, arena }: { party: PartyInfo | null; arena: OnlineArena | null }) {
+  const [open, setOpen] = useState(false)
   const [code, setCode] = useState('')
-  // A friend's invite (friends.ts): one tap to join their party.
   const { invite } = useFriends()
-  const invited = invite && invite.code !== party?.code ? (
-    <div className="invite-line">
-      <span>
-        <b>{invite.from}</b> invited you to their party.
-      </span>
-      <div className="account-row">
-        <button className="friends-yes" onClick={() => (arena?.joinParty(invite.code), dismissInvite())}>
-          Join
-        </button>
-        <button className="account-out" onClick={dismissInvite}>
-          Not now
-        </button>
-      </div>
-    </div>
-  ) : null
-  if (!party)
-    return (
-      <div className="play-panel party-panel">
-        <b className="party-title">Party</b>
-        {invited}
-        <p className="play-line dim">Play 2v2 with a friend.</p>
-        <div className="lobby-join">
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault()
-              arena?.joinParty(code)
-            }}
-          >
-            <input className="code-input" value={code} maxLength={4} placeholder="CODE" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" aria-label="Party code" onChange={(e) => setCode(e.target.value.toUpperCase())} />
-            <button type="submit" disabled={code.length !== 4}>
-              Join
-            </button>
-          </form>
-          <span className="sub-line">or</span>
-          <button onClick={() => arena?.makeParty()}>Make a party</button>
-        </div>
-      </div>
-    )
+  const me = useMe()
+  const box = useRef<HTMLDivElement>(null)
+  const invited = !!invite && invite.code !== party?.code
+  useEffect(() => {
+    if (!open) return
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false)
+    }
+    addEventListener('pointerdown', away)
+    return () => removeEventListener('pointerdown', away)
+  }, [open])
+  const others = party?.members.filter((m) => !m.you) ?? []
+  const toggle = () => {
+    if (!open && !party) arena?.makeParty()
+    setOpen(!open)
+  }
   return (
-    <div className="play-panel party-panel">
-      <b className="party-title">Party</b>
-      {invited}
-      <div className="party-members">
-        {party.members.map((m, i) => (
-          <span key={i} className={`party-member ${m.here ? '' : 'away'}`}>
-            <Avatar name={m.name} />
-            <b>{m.you ? 'You' : m.name}</b>
-            <small>{!m.here ? 'Offline' : m.leader ? 'Leader' : 'Member'}</small>
-          </span>
-        ))}
-      </div>
-      {party.members.length < 2 && (
-        <p className="play-line">
-          Share this code with a friend: <b className="party-code">{party.code}</b>
-        </p>
-      )}
-      <button className="play-cancel" onClick={() => arena?.leaveParty()}>
-        Leave party
+    <div className="pbar" ref={box}>
+      <small>Party</small>
+      <span className="pb-sq" title="You">
+        <Avatar name={me?.account?.username ?? null} portrait={me?.account?.portrait} />
+      </span>
+      {others.map((m, i) => (
+        <span key={i} className={`pb-sq ${m.here ? '' : 'away'}`} title={m.name}>
+          <Avatar name={m.name} />
+        </span>
+      ))}
+      <button className={`pb-add ${invited ? 'ping' : ''} ${others.length ? 'more' : ''}`} aria-label="Party" aria-expanded={open} onClick={toggle}>
+        {others.length ? '⋯' : '+'}
       </button>
+      {open && (
+        <div className="pb-pop" role="dialog" aria-label="Party">
+          {invited && (
+            <div className="pb-inv">
+              <span>
+                <b>{invite!.from}</b> invited you.
+              </span>
+              <button
+                className="rd-btn"
+                onClick={() => {
+                  arena?.joinParty(invite!.code)
+                  dismissInvite()
+                  setOpen(false)
+                }}
+              >
+                Join
+              </button>
+            </div>
+          )}
+          {others.length === 0 ? (
+            <>
+              <h3>Invite to your party</h3>
+              <div className="pb-note">Share this code</div>
+              <span className="pb-code">{party?.code ?? '····'}</span>
+              <div className="pb-note">Or join a friend's party</div>
+              <form
+                className="pb-join"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  arena?.joinParty(code)
+                  setOpen(false)
+                }}
+              >
+                <input value={code} maxLength={4} placeholder="Party code" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} aria-label="Party code" onChange={(e) => setCode(e.target.value.toUpperCase())} />
+                <button className="rd-btn" type="submit" disabled={code.length !== 4}>Join</button>
+              </form>
+            </>
+          ) : (
+            <button
+              className="rd-btn pb-leave"
+              onClick={() => {
+                arena?.leaveParty()
+                setOpen(false)
+              }}
+            >
+              Leave party
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -230,7 +303,8 @@ export function RankBadge({ rating, size = 34 }: { rating: number | null; size?:
     return (
       <svg className="rank-badge" width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
         <circle cx={C} cy={C} r="30" fill={ink} stroke="#8a87c0" strokeWidth="5" strokeDasharray="8 7" />
-        <circle cx={C} cy={C} r="5" fill="#8a87c0" />
+        {/* Unranked or in placements (Dec 4): a question mark, clearer than a dot. */}
+        <text x={C} y={C} textAnchor="middle" dominantBaseline="central" fontSize="34" fontWeight="700" fill="#8a87c0" fontFamily="var(--title, inherit)">?</text>
       </svg>
     )
   const t = TIERS.findIndex((x) => x.name === r.tier)
@@ -276,14 +350,6 @@ export function RankBadge({ rating, size = 34 }: { rating: number | null; size?:
   )
 }
 
-/** Your Ranked line: the tier and rating, or placements, or what's still needed to unlock it. */
-function standingText(s: Standing | null | undefined, size: '1v1' | '2v2' = '1v1') {
-  if (!s) return { title: `Ranked ${size}`, line: '' }
-  if (s.casualPlayed < RANKED_UNLOCK) return { title: 'Locked', line: `Play ${RANKED_UNLOCK} Casual matches to unlock Ranked (${s.casualPlayed} of ${RANKED_UNLOCK}).` }
-  if (s.games < PLACEMENTS || s.rating === null) return { title: `Placement ${s.games} of ${PLACEMENTS}`, line: 'Your rank shows after your placement matches.' }
-  return { title: rankOf(s.rating).label, line: `${s.rating.toLocaleString()} rating` }
-}
-
 /** After a Ranked match: the change, your tier, and how far to the next division (mockup 6). */
 export const RatedCard = memo(function RatedCard({ rated }: { rated: { before: number; after: number; games: number; won: boolean } }) {
   const diff = rated.after - rated.before
@@ -310,68 +376,3 @@ export const RatedCard = memo(function RatedCard({ rated }: { rated: { before: n
     </div>
   )
 })
-
-function QueuePanel(props: { ranked: boolean; size: '1v1' | '2v2'; setSize: (s: '1v1' | '2v2') => void; onSignIn?: () => void; queue: Queue; arena: OnlineArena | null; onFind: (mode: 'casual' | 'ranked', size: '1v1' | '2v2') => void; you: string | null; party: PartyInfo | null }) {
-  const { ranked, size, setSize, onSignIn, queue, arena, onFind, you, party } = props
-  const duo = !!party && party.members.length > 1
-  const follower = duo && !party.members.find((m) => m.you)?.leader
-  const me = useMe()
-  const mine = size === '2v2' ? me?.ranked2 : me?.ranked
-  const account = me?.account?.username ? me.account : null
-  const locked = ranked && (me?.ranked?.casualPlayed ?? 0) < RANKED_UNLOCK
-  // Ranked needs an account (plans/accounts.md); guests get a way in instead of a dead button.
-  if (ranked && !account)
-    return (
-      <div className="play-panel" role="tabpanel">
-        <b className="lobby-title">Ranked</b>
-        <p className="play-line">Sign in to play Ranked and keep a rating.</p>
-        {me?.on && onSignIn ? <button className="play-find" onClick={onSignIn}>Sign in</button> : <p className="play-line dim">Accounts aren't on for this server.</p>}
-      </div>
-    )
-  return (
-    <div className="play-panel" role="tabpanel">
-      <div className="play-sizes" role="radiogroup" aria-label="Match size">
-        {(['1v1', '2v2'] as const).map((s) => (
-          <button key={s} role="radio" aria-checked={size === s} className={size === s ? 'on' : ''} disabled={duo && s === '1v1'} onClick={() => setSize(s)}>
-            <b>{s}</b>
-            <small>{ranked ? standingText(s === '1v1' ? me?.ranked : me?.ranked2, s).title : s === '1v1' ? 'You against one wizard' : 'You and a teammate'}</small>
-          </button>
-        ))}
-      </div>
-      <div className="play-you">
-        {ranked ? <RankBadge rating={mine && mine.games >= PLACEMENTS ? mine.rating : null} size={40} /> : null}
-        <Avatar name={account?.username ?? you} />
-        <span>
-          <b>{account?.username ?? you ?? 'Guest'}</b>
-          <small>{size === '2v2' && !duo ? 'Solo: you get a teammate' : ranked ? standingText(mine, size).title : `Casual ${size}${account ? '' : ' against other guests'}`}</small>
-        </span>
-      </div>
-      {queue.state === 'searching' && queue.mode === (ranked ? 'ranked' : 'casual') && queue.size === size ? (
-        <div className="play-searching">
-          <b className="play-clock">{clockText(performance.now() - queue.since)}</b>
-          <p className="play-line">{ranked ? `Finding a Ranked ${size} near your rating` : `Finding a Casual ${size}`}</p>
-          <button className="play-cancel" onClick={() => arena?.cancelMatch()}>
-            Cancel
-          </button>
-        </div>
-      ) : (
-        <>
-          <button className="play-find" disabled={locked || follower || queue.state === 'searching'} onClick={() => onFind(ranked ? 'ranked' : 'casual', size)}>
-            Find match
-          </button>
-          <p className="play-line dim">
-            {queue.state === 'off' && queue.note
-              ? queue.note
-              : follower
-                ? 'Your party leader finds matches.'
-                : queue.state === 'searching'
-                  ? `You're in the ${queue.mode === 'ranked' ? 'Ranked' : 'Casual'} ${queue.size} queue.`
-                  : ranked && standingText(mine, size).line
-                    ? standingText(mine, size).line
-                    : 'Your camera turns on when the match starts.'}
-          </p>
-        </>
-      )}
-    </div>
-  )
-}

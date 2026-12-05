@@ -1,16 +1,28 @@
-// A wizard's profile (mockup 7 in plans/mockups/accounts.html): rank, casting stats, record, Tower, recent
-// matches. Nov 28: no badges, no cast speeds (they depend on the spell), and no favorite element or spell (it would
-// tell opponents what you like to throw). Public: opponents' names in Recent matches open their profiles.
-import { useEffect, useState } from 'react'
+// A wizard's profile (approved mockup-profile.html, Dec 4): who and when they joined, a Ranked performance panel
+// (The Finals style: six numbers, the badge and rating beside them, a win/loss bar), Spellcasting, and recent
+// ranked matches in the side column. No casual stats. Opponents' names open their profiles.
+import { useEffect, useState, type ReactNode } from 'react'
 import { Avatar } from './Avatar'
 import { RankBadge } from './PlayMenu'
 import { loadProfile, type Profile } from './account'
 import { PLACEMENTS, rankOf } from './ranks'
 
-const pct = (x: number | null) => (x == null ? 'None yet' : `${Math.round(x * 100)}%`)
-const MODES: Record<string, string> = { ranked: 'Ranked', casual: 'Casual', custom: 'Custom' }
+const num = (n: number) => n.toLocaleString()
+const pct = (x: number | null) => (x == null ? '–' : `${Math.round(x * 100)}%`)
 
-export function ProfileView({ name, onOpen }: { name: string; onOpen: (name: string) => void }) {
+/** "2 h ago", "Yesterday", "3 days ago", then the date. */
+function ago(at: string) {
+  const ms = Date.now() - new Date(at).getTime()
+  const h = Math.floor(ms / 3600000)
+  if (h < 1) return 'Just now'
+  if (h < 24) return `${h} h ago`
+  const d = Math.floor(h / 24)
+  if (d === 1) return 'Yesterday'
+  if (d < 7) return `${d} days ago`
+  return new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
+export function ProfileView({ name, onOpen, actions }: { name: string; onOpen: (name: string) => void; actions?: ReactNode }) {
   const [p, setP] = useState<Profile | string | null>(null)
   useEffect(() => {
     let live = true
@@ -20,113 +32,88 @@ export function ProfileView({ name, onOpen }: { name: string; onOpen: (name: str
       live = false
     }
   }, [name])
-  if (!p) return <section className="info-card account-card">Loading</section>
-  if (typeof p === 'string') return <section className="info-card account-card account-error">{p}</section>
+  if (!p) return <p className="pf-note">Loading</p>
+  if (typeof p === 'string') return <p className="pf-note pf-err">{p}</p>
 
-  const c = p.casting
-  const rec = (r: { wins: number; losses: number }) => `${r.wins} W ${r.losses} L`
-  const all = p.record.ranked.wins + p.record.ranked.losses + p.record.casual.wins + p.record.casual.losses
-  const wins = p.record.ranked.wins + p.record.casual.wins
+  const r = p.ranked
+  const { wins, losses } = p.record.ranked
+  const games = wins + losses
+  const placed = r.rating !== null && r.games >= PLACEMENTS
+  const rank = placed ? rankOf(r.rating!) : null
+  const recent = p.recent.filter((m) => m.mode === 'ranked')
   return (
-    <section className="profile">
-      <div className="profile-head">
-        <Avatar name={p.username} />
-        <div>
-          <h2 className="profile-name">{p.username}</h2>
-          <p className="account-note">Wizard since {new Date(p.since).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</p>
+    <div className="pf">
+      <div className="pf-main">
+        <div className="pf-hero">
+          <Avatar name={p.username} portrait={p.portrait} />
+          <div className="who">
+            <h2>{p.username}</h2>
+            <span>Joined {new Date(p.since).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</span>
+          </div>
+        </div>
+        <div className="perf">
+          <div className="hd">Ranked</div>
+          <div className="rk2">
+            <div className="pgrid">
+              <div><span>Matches</span><b>{num(games)}</b></div>
+              <div><span>Wins</span><b className="w">{num(wins)}</b></div>
+              <div><span>Losses</span><b className="l">{num(losses)}</b></div>
+              <div><span>Win rate</span><b>{games ? `${Math.round((wins / games) * 100)}%` : '–'}</b></div>
+              <div><span>Best streak</span><b>{num(p.record.bestStreak)}</b></div>
+              <div><span>Drawing accuracy</span><b>{pct(p.casting.readRate)}</b></div>
+            </div>
+            <div className="rate">
+              <RankBadge rating={placed ? r.rating : null} size={70} />
+              <div>
+                {rank ? (
+                  <>
+                    <b>{num(r.rating!)}</b>
+                    <span style={{ color: rank.color }}>{rank.label}</span>
+                  </>
+                ) : (
+                  <span className="plc">Placement {Math.min(r.games, PLACEMENTS)} of {PLACEMENTS}</span>
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="wl">{games ? <><i style={{ flex: wins }} /><u style={{ flex: losses }} /></> : <s />}</div>
+        </div>
+        <div className="perf">
+          <div className="hd">Spellcasting</div>
+          <div className="pgrid four">
+            <div><span>Spells cast</span><b>{num(p.casting.casts)}</b></div>
+            <div><span>Parries</span><b>{num(p.casting.parries)}</b></div>
+            <div><span>Counterspells</span><b>{num(p.casting.silences)}</b></div>
+            <div><span>Bots beaten</span><b>{p.towerBeaten}/{p.towerTotal}</b></div>
+          </div>
         </div>
       </div>
-      <RankCard title="Ranked 1v1" r={p.ranked} />
-      {p.ranked2.games > 0 && <RankCard title="Ranked 2v2" r={p.ranked2} />}
-
-      <div className="info-card">
-        <span className="account-label">Spellcasting</span>
-        <Stat k="Drawings that read right" v={pct(c.readRate)} />
-        <Stat k="Spells cast" v={String(c.casts)} />
-        <Stat k="Parries landed" v={String(c.parries)} />
-        <Stat k="Stuns landed" v={String(c.silences)} />
-      </div>
-
-      <div className="info-card">
-        <span className="account-label">Record</span>
-        <Stat k="Ranked" v={rec(p.record.ranked)} />
-        <Stat k="Casual" v={rec(p.record.casual)} />
-        <Stat k="Win rate" v={all ? pct(wins / all) : 'None yet'} />
-        <Stat k="Best win streak" v={String(p.record.bestStreak)} />
-        <Stat k="Tower wizards beaten" v={`${p.towerBeaten} of ${p.towerTotal}`} />
-      </div>
-
-      <div className="info-card">
-        <span className="account-label">Recent matches</span>
-        {p.recent.length === 0 && <p className="account-note">No online matches yet.</p>}
-        {p.recent.map((m) => (
-          <div key={m.id} className="profile-match">
-            <b className={m.won ? 'win' : 'loss'}>{m.won ? 'W' : 'L'}</b>
-            <span>
-              {MODES[m.mode] ?? m.mode} {m.size} vs{' '}
-              {m.foes.map((f, i) => (
-                <span key={i}>
-                  {i > 0 && ' and '}
-                  {f.guest ? f.name : <NameLink name={f.name} onOpen={onOpen} />}
-                </span>
-              ))}
-              {m.mates.length > 0 && (
-                <small className="account-note">
-                  With{' '}
-                  {m.mates.map((f, i) => (
-                    <span key={i}>
-                      {i > 0 && ' and '}
-                      {f.guest ? f.name : <NameLink name={f.name} onOpen={onOpen} />}
-                    </span>
-                  ))}
-                </small>
-              )}
-            </span>
-            {m.change !== null && <b className={m.change >= 0 ? 'win' : 'loss'}>{m.change >= 0 ? `+${m.change}` : m.change}</b>}
-          </div>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-function Stat({ k, v, color }: { k: string; v: string; color?: string }) {
-  return (
-    <div className="profile-stat">
-      <span>{k}</span>
-      <b style={color ? { color } : undefined}>{v}</b>
-    </div>
-  )
-}
-
-function RankCard({ title, r }: { title: string; r: Profile['ranked'] }) {
-  const placed = r.rating !== null && r.games >= PLACEMENTS
-  return (
-    <div className="info-card profile-rank">
-      <RankBadge rating={placed ? r.rating : null} size={48} />
-      <div>
-        <span className="account-label">{title}</span>
-        {placed ? (
-          <>
-            <b className="profile-tier" style={{ color: rankOf(r.rating!).color }}>
-              {rankOf(r.rating!).label}
-            </b>
-            <p className="account-note">
-              Rating {r.rating}
-              {r.peak ? `, peak ${rankOf(r.peak).label}` : ''}
-            </p>
-          </>
-        ) : (
-          <p className="account-note">
-            Placement {Math.min(r.games, PLACEMENTS)} of {PLACEMENTS}
-          </p>
-        )}
+      <div className="pf-side">
+        <div className="perf grow">
+          <div className="hd">Recent ranked</div>
+          {recent.length === 0 && <p className="pf-note">No ranked matches yet.</p>}
+          {recent.map((m) => (
+            <div key={m.id} className="match" style={{ '--r': m.won ? '#6be38a' : '#e0566b' } as React.CSSProperties}>
+              <em>{m.won ? 'Win' : 'Loss'}</em>
+              <b className="nm">
+                {m.foes.map((f, i) => (
+                  <span key={i}>
+                    {i > 0 && ' & '}
+                    {f.guest ? f.name : <NameLink name={f.name} onOpen={onOpen} />}
+                  </span>
+                ))}
+              </b>
+              <small>{ago(m.at)}</small>
+            </div>
+          ))}
+        </div>
+        {actions && <div className="pf-btns">{actions}</div>}
       </div>
     </div>
   )
 }
 
-/** A player's name in a match line: opens their profile, and wraps like the text around it. */
+/** A player's name in a match line: opens their profile. */
 function NameLink({ name, onOpen }: { name: string; onOpen: (name: string) => void }) {
   return (
     <a

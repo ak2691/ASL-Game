@@ -763,10 +763,13 @@ function tellProposal(p: Proposal) {
   const ms = Math.max(0, p.endsAt - Date.now())
   p.teams.forEach((team, ti) => {
     for (const me of playersOf(team)) {
+      // Only your own party is named (Dec 4): opponents and a solo-queue teammate stay hidden until everyone
+      // accepts, so nobody can dodge a player they know.
+      const mine = team.find((e) => e.members.includes(me))
       const others = [0, 1].flatMap((tj) =>
         playersOf(p.teams[tj])
           .filter((m) => m !== me)
-          .map((m) => ({ ...who(m), ally: tj === ti, accepted: p.accepted.has(m.token) })),
+          .map((m) => ({ ...(mine?.members.includes(m) ? who(m) : { name: null, portrait: null }), ally: tj === ti, accepted: p.accepted.has(m.token) })),
       )
       sendQueue(me.ws, { state: 'found', ms, others, you: p.accepted.has(me.token) })
     }

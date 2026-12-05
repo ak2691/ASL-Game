@@ -11,7 +11,9 @@ import { AllyViewSlab, BarSideSlab, DrawingZoomSlab, PushSlab, SignDelaySlab, Sl
 import { loadShapeModel, pathLength, readStroke, shapeFeatures, type Pt } from './shapes'
 import { BEATS, COMBO, COMBOS_ON, COUNTER, ELEMENTS, chargeInfo, shortCharge, shortShape, QUICK, isValidSpell, shapesFor, signsFor, COMBO_SHAPE, COMBO_MIX, spellName, isMixCounter, mixCounter, elementOfSign } from './spells'
 import { Tower, chatLine } from './Ladder'
+import { WaveLoader } from './WaveLoader'
 import { PlayMenu, RatedCard } from './PlayMenu'
+import { Results } from './Results'
 import { markBeaten } from './account'
 import { DummyArena, LADDER, PracticeArena, beaterOf, dummyTimes, wizardCastMs, shapePoints, type Arena, type Difficulty, type Snapshot } from './battle'
 import { HAND_ICONS, HAND_WORDS } from './statusIcons'
@@ -22,11 +24,11 @@ import { HP_MAX, HP_MIN, QUICK_CHAT, TEAM_MAX } from './protocol'
 import { pencil, play, useFightSfx } from './sfx'
 import { ALL_DUMMY_SPELLS, DRAW_HAND_KEY, getDrawingZoom, getPushGrowth, getSignDelay, loadDrawHand, loadDummyPool, saveDummyPool, DUMMY_POOL2_KEY, loadDummyTwo, saveDummyTwo, loadDummyPace, saveDummyPace, CAST_PCT, SPELL_PCT, GAP_MS, type DummyPace, loadDummyAids, saveDummyAids, type DummyAids, loadChatter, saveChatter } from './settings'
 import { DummySpells } from './DummySpells'
-import { BOOK, GEAR, HomeButton, Icon } from './HomeCorner'
+import { BOOK, GEAR, HomeButton, Icon, PageTop } from './HomeCorner'
 
 const RESET = 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5'
 import { OnlineArena, duoProgress, setOnlineFlag, type LobbyInfo } from './online'
-import { Tutorial } from './Tutorial'
+import { Tutorial, type TryKind } from './Tutorial'
 import { DuoTower } from './DuoTower'
 import { DUO_CHARS, DUO_TOP, duoLine, type BotInfo } from './duo'
 
@@ -87,6 +89,13 @@ function isPush(buf: PalmSample[]) {
   const g = getPushGrowth()
   const each = 1 + (g - 1) * PUSH_EVEN
   return growth(buf, 's') >= g && growth(buf, 'w') >= each && growth(buf, 'l') >= each && steady(buf)
+}
+const FIST_HOLD_MS = 600
+/** A closed fist: every fingertip curled in near the wrist (an open hand's tips are about twice as far). */
+const isFist = (h: NormalizedLandmark[]) => {
+  const palm = Math.hypot(h[0].x - h[9].x, h[0].y - h[9].y) || 1
+  const tips = [8, 12, 16, 20].map((t) => Math.hypot(h[t].x - h[0].x, h[t].y - h[0].y) / palm)
+  return Math.max(...tips) < 1.15
 }
 /** A pull: a push backwards (the palm shrank by the same share, evenly). Starts a charge (combat.ts LOB_PULL_MS). */
 function isPull(buf: PalmSample[]) {
@@ -221,8 +230,11 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
     allowCamera()
     setCamOn(true)
   }
-  const [seeing, setSeeing] = useState('')
-  const [drawing, setDrawing] = useState(false)
+  const [, setSeeing] = useState('')
+  const [, setDrawing] = useState(false)
+  // Start battle sits in the Bots card (Dec 4); a stable callback keeps that memoized list from redrawing every tick.
+  const startRef = useRef<() => void>(() => {})
+  const onStartBattle = useCallback(() => startRef.current(), [])
   const [menu, setMenu] = useState<null | 'main' | 'help' | 'leave' | 'dummy' | 'forfeit' | 'chat'>(null)
   const menuRef = useRef(menu)
   menuRef.current = menu
@@ -350,7 +362,14 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   const dummyPools = useMemo((): [string[], string[]] => [dummyPool, dummyPool2], [dummyPool, dummyPool2])
   // Tutorial "Try it": the dummy throws heavy Earth for you to parry, a slow Meteor to counter, or two dummies to aim at.
   // Nothing here is saved: leaving the try puts the dummy back the way it was.
-  const tutorialTry = (kind: 'parry' | 'two' | 'counter' | 'lob' | null) => {
+  const tutNext = useRef<(() => void) | null>(null) // the tutorial's next page (both fists)
+  const fistK = useRef(0) // how far through the both-fists hold
+  // Tutorial pages: no signing or drawing until "Try it" (so both fists always read as fists, not as a letter).
+  const tutLock = useRef(mode === 'tutorial')
+  if (mode !== 'tutorial') tutLock.current = false // the Tutorial sets it on every page (onTry(null))
+  const tutorialTry = (kind: TryKind | null) => {
+    tutLock.current = mode === 'tutorial' && (kind === null || kind === 'watch')
+    if (kind === 'watch') return setDummyAttacks(false) // a try passed: the dummy stops, the last spell still lands
     setTwoFoes(kind === 'two', false)
     dummy.current.pool = kind === 'parry' ? ['E:h'] : kind === 'counter' ? ['F:flame'] : dummyPool
     // Counterspell try: a slow Meteor, so there's time to sign W and draw the counter while it holds Fire.
@@ -457,6 +476,10 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   const inRoom = net && !!lobby?.code
   // When the last match ended (the result shows a moment before the lobby comes back).
   const overAt = useRef(0)
+  // Online: the results screen stays until you pick something (Dec 4); then the room shows.
+  const [goneAt, setGoneAt] = useState(-1)
+  // This fight's numbers for the results screen: your spells (not reflections), and parries (your reflections).
+  const matchStats = useRef({ seen: new Set<number>(), cast: 0, parries: 0, wasOver: false })
   const lastOver = useRef<string | null>(null)
   const practiceOverAt = useRef(0)
   const lastPhase = useRef<string | null>(null)
@@ -480,6 +503,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   const [review, setReview] = useState(false)
   // The Tower is offline, so nothing is in a hurry (Nov 28): the 3-2-1 waits for your camera, however long it takes.
   const [waitCam, setWaitCam] = useState(false)
+  startRef.current = () => startPractice()
   const startPractice = () => {
     turnOnCamera()
     setWaitCam(true)
@@ -494,12 +518,12 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   const secsLeft = (ends: number | null | undefined) => (ends ? Math.max(0, Math.ceil((ends - clock) / 1000)) : 0)
   const onlineEnds = net && lobby?.phase === 'countdown' ? lobby.countdownEnds : null
   useEffect(() => {
-    const left = secsLeft(countdownEnds ?? onlineEnds)
+    const left = secsLeft(onlineEnds) // Bots have no countdown (Dec 4), so no ticks
     if (left > 0 && left <= 3 && left !== lastTick.current) play('countdown_tick', { vol: 0.6 })
     lastTick.current = left
     if (waitCam && camReady) {
       setWaitCam(false)
-      setCountdownEnds(performance.now() + 3000)
+      setCountdownEnds(performance.now() + 700) // Dec 4: no countdown, just the bots page fading out (0.6 s)
     }
     if (countdownEnds && clock >= countdownEnds) {
       setCountdownEnds(null)
@@ -606,6 +630,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         let parryAt = -1e9
         // Lob: when the hand pulled back with a heavy or bigger ready.
         let pullAt: number | null = null
+        let fistSince: number | null = null // tutorial: both fists held since then
+        let fistFired = false
         // Two enemies: the aim zone (the highlight while you hold a spell).
         let zone: Zone = 'left'
 
@@ -670,8 +696,10 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           let dLm: NormalizedLandmark[] | null = null
           // A wrecked frame (motion blur) is treated like a brief dropout: the pen holds, and the next good
           // frame joins the stroke with a straight line.
+          // Dec 4: the guard only keeps bad frames out of the stroke (and push reads); the hand itself always
+          // follows the tracker. Freezing the whole hand on rejects made fast open/close stutter, then teleport.
           const drawOk = !!drawFound && drawGuard.ok(drawFound, now)
-          if (drawFound && drawOk) {
+          if (drawFound) {
             dLm = drawSmoother.smooth(drawFound, now)
             drawLast = { lm: dLm, t: now }
           } else if (drawLast && now - drawLast.t < DROPOUT_MS) dLm = drawLast.lm
@@ -706,6 +734,20 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           const letterLm = found ? trueShape(found, W, H) : shapeLm
           const view = fightRef.current
           const myCharge = shownCharge(now, view.charge.player)
+          // Tutorial: both fists held FIST_HOLD_MS turns the page (hands off the mouse), also while charged (Dec 4:
+          // mid-try, both fists bring the card back in case you forgot the sign). Once per hold: open a hand to go again.
+          if (tutNext.current && lm && dLm && isFist(lm) && isFist(dLm)) {
+            fistSince ??= now
+            fistK.current = Math.min(1, (now - fistSince) / FIST_HOLD_MS)
+            if (fistK.current >= 1 && !fistFired) {
+              fistFired = true
+              tutNext.current()
+            }
+          } else {
+            fistSince = null
+            fistFired = false
+            fistK.current = 0
+          }
           // No match running (the tower before a fight, lobbies, after a match): free drawing. Any sign puts the pen
           // down, the line is white, an open hand wipes it, and nothing is charged, cast or sent to the fight (Nov 27).
           const idle = !view.running
@@ -752,13 +794,13 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
 
           // The letter model runs every frame: a confident L (index up, thumb out) is Lightning
           // being signed, never drawing, even if the geometry check alone would call it pointing.
-          const pred = letterLm ? classify(rec, letterLm, signHand) : null
+          const pred = letterLm && !tutLock.current ? classify(rec, letterLm, signHand) : null
           // Mixing a combo (fewer than 2 elements in): pointing between letters (W to L) isn't drawing.
           const mixing = myCharge === COMBO && view.mix.player.length < 2
           // The signing hand holding an element letter (or C) = pen down, open hand = pen up.
           // Only while charged with nothing readied, and both hands in view.
           {
-            const can = idle || (!!myCharge && !myReady && !silenced && !mixing)
+            const can = !tutLock.current && (idle || (!!myCharge && !myReady && !silenced && !mixing))
             const holdingType = pred !== null && pred.confidence >= CHARGE_PROB && (idle || !!ELEMENTS[pred.letter] || (pred.letter === COMBO && COMBOS_ON))
             const signOpen = !!shapeLm && isOpen(shapeLm, false)
             const want = can && (penDown ? !signOpen : holdingType && !signOpen)
@@ -922,7 +964,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           // Pen: the index fingertip, in pixels (so circles aren't squashed by the 16:9 frame).
           // Right after a parry the drawing hand is still moving: no new line until it settles.
           // Staggered from a missed parry: no drawing at all until it ends.
-          if (penHand && pen && pointing && now - parryAt >= PARRY_COOLDOWN_MS && !((view.staggered?.player ?? 0) > 0)) {
+          if (penHand && pen && pointing && drawOk && now - parryAt >= PARRY_COOLDOWN_MS && !((view.staggered?.player ?? 0) > 0)) {
             if (stroke.length === 0) setDrawing(true) // drawing with a spell readied drops it (the fight decides)
             release = null // pointing to draw is letting go of the thrown letter (else signing it again right after stays blocked)
             stroke.push(pen)
@@ -1205,6 +1247,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
     const glow = ch.el === '?' ? ELEMENTS.U.color : ch.el ? chargeInfo(ch.el).color : undefined
     const words = chargeWords(ch.el, ch.mix)
     const showPower = fxOn && !(mode === 'tutorial' && side === 'enemy')
+    // A foe pulling back for a slow spell (Dec 4): "Slowing" with a fill under its bar, not a ring on the drawing.
+    const pull = !fight.running ? undefined : isTeam ? (fight as TeamSnapshot).casts?.[side]?.pull : side === 'enemy' ? fight.enemyCast?.pull : undefined
     return (
     <div className="fighter">
       {/* Name left, HP number right (Nov 26: out of the bar, so the bar shows only health and the charge). */}
@@ -1214,11 +1258,14 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         </p>
       )}
       <div className="fighter-name">
-        <span className="fighter-label" title={name ?? fight.names?.[side]}>{name ?? fight.names?.[side] ?? (side === 'player' ? 'You' : oppName)}</span>
+        {/* Dec 4: status icons ride the name row, right-aligned to the bar's end; a long name gives way. */}
+        <span className="name-row">
+          <span className="fighter-label" title={name ?? fight.names?.[side]}>{name ?? fight.names?.[side] ?? (side === 'player' ? 'You' : oppName)}</span>
+          <span className="status-slot">{fxOn && <StatusRow view={fight} side={side} hand={side === 'player'} max={99} />}</span>
+        </span>
         <span className="hp-count">
-          <small>HP</small>
-          {/* A 2v2 foe card is narrow: just the HP left. */}
-          {fight.maxHp[side] === Infinity ? '∞' : isTeam && side !== 'player' && !side.startsWith('ally') ? Math.ceil(fight.hp[side]) : `${Math.ceil(fight.hp[side])} / ${fight.maxHp[side]}`}
+          {/* Approved mockup-arena2: the HP number big, "/ max" small. A 2v2 foe card is narrow: just the HP left. */}
+          {fight.maxHp[side] === Infinity ? <b className="hpn">∞</b> : isTeam && side !== 'player' && !side.startsWith('ally') ? <b className="hpn">{Math.ceil(fight.hp[side])}</b> : <><b className="hpn">{Math.ceil(fight.hp[side])}</b><small>/ {fight.maxHp[side]}</small></>}
           {armorOf(side) > 0 && <b className="armor-text">+{armorOf(side)}</b>}
         </span>
       </div>
@@ -1229,9 +1276,15 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         />
         <ArmorBar hp={fight.hp[side]} max={fight.maxHp[side]} armor={armorOf(side)} />
         {barTag(side) && <span className="hp-out">{barTag(side)}</span>}
-        {words && (
+        {pull !== undefined ? (
+          <span className={`hp-charge slowing ${pull >= 1 ? 'full' : pull * LOB_PULL_MS >= LOB_MIN_MS ? 'on' : ''}`} style={{ '--c': glow, '--pull': pull } as React.CSSProperties}>
+            <span className="w-full">Slowing</span>
+            <i className="slow-fill" />
+          </span>
+        ) : words && (
           // At the bar's right end (the part that empties first). Three lengths; the bar's width picks one.
-          <span className={`hp-charge ${words.len}`}>
+          <span className={`hp-charge ${words.len}`} style={{ '--c': glow } as React.CSSProperties}>
+            <span className="lab">Charge</span>
             <span className="w-full">{words.full}</span>
             <span className="w-short">{words.short}</span>
             <span className="w-tiny">{words.tiny}</span>
@@ -1249,7 +1302,6 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
           drawing or hides behind "+N". The status icons get their rows (one on a wide bar, two on a 2v2
           card); then all 8 elements' power in fixed slots. Your own "can't act" states are on your hand. */}
       <div className="fighter-status">
-        <div className="status-slot">{fxOn && <StatusRow view={fight} side={side} hand={side === 'player'} max={99} />}</div>
         <PowerGrid power={showPower ? fight.power?.[side] ?? {} : undefined} />
       </div>
     </div>
@@ -1261,7 +1313,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   // the solo tower (not the last fight's 2v2 cards).
   // Before the online arena is attached (first frames), `fight` is the placeholder dummy's and counts as idle:
   // otherwise the bare arena with HP bars flashes before the tower.
-  const duoIdle = mode === 'duo' && !(fight.running && arena.current === online.current) && lobby?.phase !== 'countdown' && lobby?.phase !== 'fighting' && !(lobby?.phase === 'over' && clock - overAt.current <= RESULT_MS)
+  const duoIdle = mode === 'duo' && !(fight.running && arena.current === online.current) && lobby?.phase !== 'countdown' && lobby?.phase !== 'fighting' && !(lobby?.phase === 'over' && goneAt !== overAt.current)
   // The setup countdown before an online fight (Nov 28): shown on your side, with your camera's state.
   const setupOn = net && !fight.running && !duoIdle && lobby?.phase === 'countdown'
   const camBlocked = status.startsWith("Couldn't") && !DEBUG
@@ -1378,8 +1430,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   const signLeft = drawHand === 'right'
   const dummyBar = (
     <div className="dummy-bar">
-      <button className={`small ${dummyAttacks ? 'btn-stop' : 'btn-go'}`} onClick={() => setDummyAttacks(!dummyAttacks)} disabled={!dummyPool.length && !(twoFoes && dummyPool2.length) && !dummyAttacks}>
-        {dummyAttacks ? 'Stop attacks' : 'Start attacks'}
+      <button className={`small icon-btn ${dummyAttacks ? 'btn-stop' : 'btn-go'}`} aria-label={dummyAttacks ? 'Pause attacks' : 'Start attacks'} title={dummyAttacks ? 'Pause the dummy' : 'Dummy attacks'} onClick={() => setDummyAttacks(!dummyAttacks)} disabled={!dummyPool.length && !(twoFoes && dummyPool2.length) && !dummyAttacks}>
+        <Icon d={dummyAttacks ? 'M7 5h3v14H7z M14 5h3v14h-3z' : 'M8 5v14l11-7z'} />
       </button>
       <button className="small icon-btn btn-reset" onClick={() => arena.current.reset?.()} aria-label="Reset" title="Reset">
         <Icon d={RESET} />
@@ -1390,7 +1442,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
       <span className="dealt-line" title="Total damage you've dealt since the last reset">Your damage <b>{fight.dealt.player}</b></span>
     </div>
   )
-  const result = fight.over ? (fight.over === 'player' ? 'You win!' : 'You lose') : null
+  const result = fight.over ? (fight.over === 'player' ? 'Victory' : 'Defeat') : null
   // The result goes across the middle of the arena (it's about you, not the enemy's half).
   // Practice: the result shows for a moment, then you're back in the tower (it doesn't linger over the floors).
   if ((fight.over ?? null) !== lastOver.current) {
@@ -1402,7 +1454,20 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
   }
   const floorIdx = LADDER.findIndex((b) => b.id === difficulty)
   const nextFloor = fight.over === 'player' && floorIdx >= 0 && floorIdx < LADDER.length - 1 ? LADDER[floorIdx + 1].id : null
-  const showResult = !!result && (mode === 'practice' ? review && !countdownEnds : net && lobby?.phase === 'over' && clock - overAt.current <= RESULT_MS)
+  const showResult = !!result && (mode === 'practice' ? review && !countdownEnds && !waitCam : net && lobby?.phase === 'over' && goneAt !== overAt.current)
+  {
+    const st = matchStats.current
+    if (!fight.over && st.wasOver) (st.seen.clear(), (st.cast = 0), (st.parries = 0))
+    st.wasOver = !!fight.over
+    for (const b of fight.bolts)
+      if (!st.seen.has(b.id)) {
+        st.seen.add(b.id)
+        if (b.by === 'player') {
+          if (b.reflected) st.parries++
+          else if (b.kind !== 'fizzle') st.cast++
+        }
+      }
+  }
   // Online: the lobby screen covers the arena except during the countdown and the fight (and the result,
   // which shows for RESULT_MS before going back to the lobby).
   // Before the first word from the server there's no lobby info yet: still the lobby screen (never the arena).
@@ -1426,28 +1491,12 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
     [],
   )
   const watchHud = useCallback((el: HTMLDivElement | null) => void (el && hudWatch?.observe(el)), [hudWatch])
-  // Training dummy: its buttons can be tucked away (a small button brings them back); remembered here.
-  const [dockOpen, setDockOpenState] = useState(() => {
-    try {
-      return localStorage.getItem('spells-dummy-dock') !== '0'
-    } catch {
-      return true
-    }
-  })
-  const setDockOpen = (open: boolean) => {
-    setDockOpenState(open)
-    try {
-      localStorage.setItem('spells-dummy-dock', open ? '1' : '0')
-    } catch {
-      /* not saved */
-    }
-  }
   // The pause menu opens where you left it (also after a trip to the Spellbook).
   const menuScroll = useRef(0)
   const keepMenuScroll = useCallback((el: HTMLDivElement | null) => {
     if (el) el.scrollTop = menuScroll.current
   }, [])
-  const showLobby = mode === 'online' && (!lobby || (lobby.phase === 'over' ? clock - overAt.current > RESULT_MS : lobby.phase !== 'countdown' && lobby.phase !== 'fighting'))
+  const showLobby = mode === 'online' && (!lobby || (lobby.phase === 'over' ? goneAt === overAt.current : lobby.phase !== 'countdown' && lobby.phase !== 'fighting'))
 
   return (
     <main className="page duel-page">
@@ -1465,12 +1514,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         (lobby ? (
           <LobbyScreen lobby={lobby} joinCode={joinCode} setJoinCode={setJoinCode} arena={online.current} onReconnect={goOnline} onHome={goHome} onSignIn={onAccount ? signIn : undefined} onFind={findMatch} />
         ) : (
-          <section className="lobby-screen">
-            <div className="lobby-card">
-              <b className="lobby-title">Custom game</b>
-              <span className="sub-line">Connecting to the game server…</span>
-            </div>
-          </section>
+          <WaveLoader label="Connecting to the game server" />
         ))}
 
       {DEBUG && (
@@ -1494,6 +1538,8 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         <div className="duel-side you" ref={youRef} data-fid="player">
           <div className="camera">
             <video ref={videoRef} playsInline muted />
+            {/* Dec 4: while the camera starts, a dark filler with the L sign (no flash of the old background). */}
+            {camOn && !camReady && <div className="cam-loading" aria-hidden="true"><i className="cam-sign" /></div>}
             <canvas ref={canvasRef} />
           </div>
           <div className="side-hud">
@@ -1505,19 +1551,15 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
                   ? '' // the Silenced timer says it
                   : readyName
                     ? '' // "PUSH" shows on your hand
-                    : drawing
-                      ? 'drawing…'
-                      : seeing && `seeing: ${seeing}`}
+                    : ''}
               </span>
             </div>
             </div>
           </div>
           {!camOn && mode !== 'online' ? (
             <div className="cam-gate">
-              <svg viewBox="0 0 48 48" aria-hidden="true">
-                <rect x="5" y="14" width="28" height="22" rx="5" fill="none" stroke="currentColor" strokeWidth="3.5" />
-                <path d="M33 21 L43 15 V35 L33 29 Z" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinejoin="round" />
-              </svg>
+              {/* Dec 4: the L hand sign in place of a camera icon */}
+              <i className="cam-sign" aria-hidden="true" />
               <b>Turn on your camera</b>
               <p>You cast spells with your hands, so this needs your camera. Your video stays on your device. It's never saved or shown to anyone.</p>
               <button onClick={turnOnCamera}>Turn on camera</button>
@@ -1569,18 +1611,12 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
               ))}
             </div>
           )}
+          {/* Approved mockup-dummy: the training buttons sit at the bottom of your camera. */}
+          {mode === 'dummy' && <div className="dummy-dock rd-dock">{dummyBar}</div>}
         </div>
 
         <div className="duel-side opp" ref={oppRef}>
           {isTeam && <div className="team-foes">{foes.map(foeCard)}</div>}
-          {mode === 'dummy' && (
-            <div className={`dummy-dock ${dockOpen ? '' : 'tucked'}`}>
-              <button className="small icon-btn dock-toggle" onClick={() => setDockOpen(!dockOpen)} aria-label={dockOpen ? 'Hide training buttons' : 'Show training buttons'} title={dockOpen ? 'Hide' : 'Show training buttons'}>
-                <Icon d={dockOpen ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} />
-              </button>
-              {dockOpen && dummyBar}
-            </div>
-          )}
           {!isTeam && <EnemyCanvas cast={fight.running && !(fight.shroud.enemy > 0) ? fight.enemyCast : null} />}
           {!isTeam && <div className="side-hud" ref={watchHud}>
             {fighterHead('enemy')}
@@ -1593,24 +1629,14 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
               {mode !== 'tutorial' && <OppStatus fight={fight} hint={mode === 'dummy' && aids.hint} />}
             </div>
           </div>}
-          {mode === 'tutorial' && <Tutorial notes={fight.notes} onHome={goHome} drawHand={drawHand} onTry={tutorialTry} />}
+          {mode === 'tutorial' && <Tutorial notes={fight.notes} onHome={goHome} drawHand={drawHand} onTry={tutorialTry} fistK={fistK.current} nextRef={tutNext} />}
           {/* Practice: picking an opponent, you're inside the tower (brick walls fill this half). It fades out as the fight starts. */}
           {mode === 'practice' && <div className={`tower-room ${fight.running || review ? '' : 'on'}`} aria-hidden="true" />}
           {mode === 'duo' && <div className={`tower-room ${duoIdle ? 'on' : ''}`} aria-hidden="true" />}
           {mode === 'practice' && !fight.running && !review && (
             <div className={`stage-center solo-stage ${countdownEnds ? 'leaving' : ''}`}>
-              {onMode && !countdownEnds && !waitCam && <TowerSwitch duo={false} onPick={() => onMode('duo')} />}
-              <Tower value={difficulty} onPick={setDifficulty} />
-              {countdownEnds ? (
-                <b className="countdown">{secsLeft(countdownEnds) || 1}</b>
-              ) : waitCam ? (
-                <>
-                  <button className="cta" disabled>{camBlocked ? 'Camera blocked' : 'Starting camera'}</button>
-                  {camBlocked && <small className="setup-help">{browserProblem() ?? 'Allow the camera for this site in your browser, then reload.'}</small>}
-                </>
-              ) : (
-                <button className="cta" onClick={startPractice}>Start battle</button>
-              )}
+              <Tower value={difficulty} onPick={setDifficulty} start={countdownEnds ? 'counting' : waitCam ? (camBlocked ? 'blocked' : 'cam') : 'go'} onStart={onStartBattle} />
+              {!countdownEnds && waitCam && camBlocked && <small className="setup-help">{browserProblem() ?? 'Allow the camera for this site in your browser, then reload.'}</small>}
             </div>
           )}
           {duoIdle && (
@@ -1632,19 +1658,31 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         </div>
 
         {fxOn && <BoltLayer bolts={fight.bolts} team={isTeam} />}
-        {showResult && <div className={`result-banner ${fight.over === 'player' ? 'won' : 'lost'}`}>{result}</div>}
-        {mode === 'practice' && review && !countdownEnds && !waitCam && (
-          <div className="result-actions">
-            {nextFloor && (
-              <button className="cta" onClick={() => { setDifficulty(nextFloor); startPractice() }}>
-                Next floor
-              </button>
-            )}
-            <button className={nextFloor ? '' : 'cta'} onClick={startPractice}>
-              Fight again
-            </button>
-            <button onClick={() => setReview(false)}>Tower</button>
-          </div>
+        {showResult && (
+          <Results
+            won={fight.over === 'player'}
+            rated={net && lobby?.rated ? lobby.rated : null}
+            stats={{ cast: matchStats.current.cast, parries: matchStats.current.parries, damage: fight.dealt.player }}
+            left={{ label: 'Home', onClick: goHome }}
+            main={
+              mode === 'practice'
+                ? nextFloor
+                  ? { label: 'Next floor', onClick: () => { setDifficulty(nextFloor); startPractice() } }
+                  : { label: 'Play again', onClick: startPractice }
+                : lobby?.quick
+                  ? { label: 'Play again', onClick: () => { const size = (lobby?.seats.length ?? 2) > 2 ? '2v2' : '1v1'; const m = lobby?.ranked ? 'ranked' : 'casual'; online.current?.leave(); setTimeout(() => findMatch(m, size), 300) } }
+                  : { label: 'Rematch', onClick: () => { online.current?.ready(); setGoneAt(overAt.current) } }
+            }
+            right={
+              mode === 'practice'
+                ? { label: 'Bots', onClick: () => setReview(false) }
+                : lobby?.ranked
+                  ? { label: 'Room', onClick: () => setGoneAt(overAt.current) }
+                  : lobby?.quick
+                    ? { label: 'Rematch', onClick: () => { online.current?.ready(); setGoneAt(overAt.current) } }
+                    : { label: 'Room', onClick: () => setGoneAt(overAt.current) }
+            }
+          />
         )}
         {mode === 'practice' && review && countdownEnds && <b className="countdown result-countdown">{secsLeft(countdownEnds) || 1}</b>}
       </section>
@@ -1652,7 +1690,7 @@ export function SpellPage({ hand, mode, onHome, onMode, onAccount }: { hand: Han
         <div className="menu-overlay" onClick={() => setMenu(null)}>
           {/* The in-match menu (Nov 24): Resume up top, settings as rows with switches, the rest as small buttons. */}
           <div className="menu-card pause-menu dm" onClick={(e) => e.stopPropagation()} ref={keepMenuScroll} onScroll={(e) => (menuScroll.current = e.currentTarget.scrollTop)}>
-            <b className="leave-title pm-title">Paused</b>
+            <b className="leave-title pm-title">Menu</b>
             {/* Equal tiles, icon over a word (Nov 25): Resume first and green; leaving ones red. Up top (Nov 26),
                 so a phone never has to scroll to reach them; the settings below scroll. */}
             <div className="pm-tiles">
@@ -1836,12 +1874,6 @@ function EnemyCanvas({ cast, zoom = false, fit = false }: { cast: Snapshot['enem
           {d && <path d={d} className="enemy-stroke" />}
         </g>
       </svg>
-      {cast?.pull !== undefined && (
-        // Lob tell (Dec 3): the same hold ring you see on your own hand. Faint until it counts, white when full.
-        <svg className={`pull-ring ${cast.pull >= 1 ? 'full' : cast.pull * LOB_PULL_MS >= LOB_MIN_MS ? 'on' : ''}`} viewBox="0 0 100 100" aria-hidden>
-          <circle cx="50" cy="50" r="44" pathLength={1} strokeDasharray={`${cast.pull} 1`} />
-        </svg>
-      )}
     </div>
   )
 }
@@ -1953,7 +1985,6 @@ const BotBubble = memo(
   (a, b) => a.who === b.who && (a.say?.n ?? 0) === (b.say?.n ?? 0),
 )
 
-const RESULT_MS = 3500 // the result shows this long before the lobby comes back
 
 /** Online lobby: a page of its own. Enter or create a room code; in a room, the two teams, HP (the host
  *  sets it) and Ready. Covers the arena until the countdown starts. */
@@ -1972,54 +2003,67 @@ function LobbyScreen(props: {
   const inRoom = (lobby.phase === 'lobby' || lobby.phase === 'over') && !!lobby.code
   let body: ReactNode = null
   switch (lobby.phase) {
-    case 'connecting':
-      body = <span className="sub-line">Connecting to the game server…</span>
-      break
     case 'reconnecting':
       body = <span className="sub-line">Reconnecting…</span>
       break
     case 'offline':
       body = <button onClick={onReconnect}>Reconnect</button>
       break
+    case 'connecting': // Dec 4: the Play page shows at once while it connects (no flash of the old card)
     case 'menu':
       // Play: Casual, Ranked, Custom (Duel's join/create lives in Custom).
-      body = <PlayMenu arena={arena} joinCode={joinCode} setJoinCode={setJoinCode} onSignIn={onSignIn} queue={lobby.queue} onFind={onFind} you={lobby.name} party={lobby.party} />
-      break
+      // The Play menu is its own full page (Dec 4 redesign); notices show under it.
+      return (
+        <>
+          <PlayMenu arena={arena} joinCode={joinCode} setJoinCode={setJoinCode} onSignIn={onSignIn} queue={lobby.queue} onFind={onFind} party={lobby.party} onHome={onHome} />
+          {lobby.note && <span className="p2-toast">{lobby.note}</span>}
+        </>
+      )
   }
-  if (inRoom)
-    body = (
-      <>
-        {/* A queue match has no code to share, and no HP or team settings (the server refuses them too). */}
-        {!lobby.quick && (
-          <div className="lobby-code">
-            <span className="sub-line">Room code</span>
-            <b className="room-code">{lobby.code}</b>
+  // A room (approved mockup-play, Dec 4): the page chrome, teams on the left, the code and Leave on the right.
+  if (inRoom) {
+    const title = lobby.duo ? 'Duo Tower' : lobby.ranked ? 'Ranked match' : lobby.quick ? 'Casual match' : 'Custom game'
+    const ready = lobby.seats.filter((x) => x.ready).length
+    return (
+      <section className="lobby-screen rd-room">
+        <PageTop crumb={title} color="#8fd8ff" onBack={() => arena?.leave()} back="Leave" onHome={onHome} />
+        <div className="rr-main">
+          {lobby.rated && <RatedCard rated={lobby.rated} />}
+          <RoomTeams lobby={lobby} arena={arena} />
+          <div className="rr-go">
+            {lobby.ranked ? (
+              <span className="rr-note">Ranked matches don't rematch. Find another from Play.</span>
+            ) : lobby.seats.length < 2 ? (
+              <span className="rr-note">Share the code. Up to 4 players, 2 per team.</span>
+            ) : (
+              <>
+                <span className="rr-note rr-count">{ready} of {lobby.seats.length} ready</span>
+                <button className={`rd-btn wide go ${me?.ready ? 'is-ready' : ''}`} onClick={() => (me?.ready ? arena?.unready() : arena?.ready())}>
+                  {me?.ready ? 'Unready' : lobby.phase === 'over' ? 'Rematch' : 'Ready'}
+                </button>
+              </>
+            )}
+            {lobby.awayUntil !== null && <span className="rr-note">A player disconnected. Their seat is held 15 s.</span>}
+            {lobby.note && <span className="rr-note">{lobby.note}</span>}
           </div>
-        )}
-        {lobby.rated && <RatedCard rated={lobby.rated} />}
-        <RoomTeams lobby={lobby} arena={arena} />
-        <div className="lobby-actions">
-          {lobby.ranked ? (
-            <span className="sub-line">Ranked matches don't rematch. Find another from Play.</span>
-          ) : lobby.seats.length < 2 ? (
-            <span className="sub-line">Share the code. Up to 4 players, 2 per team.</span>
-          ) : (
-            <span className="ready-wrap">
-              <button className={`cta ${me?.ready ? 'is-ready' : ''}`} onClick={() => (me?.ready ? arena?.unready() : arena?.ready())}>
-                {me?.ready ? 'Unready' : lobby.phase === 'over' ? 'Rematch' : 'Ready'}
-              </button>
-            </span>
-          )}
-          <button className="small" onClick={() => arena?.leave()}>
-            Leave room
-          </button>
         </div>
-      </>
+        <div className="rr-side">
+          {!lobby.quick && (
+            <div className="box">
+              <h3>Room code</h3>
+              <span className="rr-code">{lobby.code}</span>
+              <CopyCode code={lobby.code ?? ''} />
+            </div>
+          )}
+          <button className="rd-btn wide red" onClick={() => arena?.leave()}>Leave room</button>
+        </div>
+      </section>
     )
+  }
   return (
     <section className="lobby-screen">
       <div className="lobby-card">
-        {lobby.phase !== 'menu' && <b className="lobby-title">{lobby.duo ? 'Duo Tower' : lobby.ranked ? 'Ranked match' : lobby.quick ? 'Casual match' : 'Custom game'}</b>}
+        {<b className="lobby-title">{lobby.duo ? 'Duo Tower' : lobby.ranked ? 'Ranked match' : lobby.quick ? 'Casual match' : 'Custom game'}</b>}
         {body}
         {lobby.awayUntil !== null && <span className="note-line">A player disconnected. Their seat is held 15 s.</span>}
         {lobby.note && <span className="note-line">{lobby.note}</span>}
@@ -2115,8 +2159,7 @@ function HpBox({ hp, onSet }: { hp: number; onSet: (v: number) => void }) {
 function LobbyHp({ hp, who, onSet }: { hp: number; who: string; onSet: (v: number) => void }) {
   return (
     <span className="room-hp room-hp-chip" role="group" aria-label={`HP for ${who}`}
-      onClick={(e) => e.currentTarget.querySelector('input')?.focus()}
-      onFocus={(e) => (e.target as HTMLInputElement).select?.()}>
+      onClick={(e) => e.target === e.currentTarget && e.currentTarget.querySelector('input')?.focus()}>
       <HpBox hp={hp} onSet={onSet} />
     </span>
   )
@@ -2207,13 +2250,36 @@ function DuoPanel(props: { lobby: LobbyInfo | null; arena: OnlineArena | null; j
   )
 }
 
+/** Copy the room code; "Code copied!" pops up for a moment. */
+function CopyCode({ code }: { code: string }) {
+  const [shown, setShown] = useState(0)
+  useEffect(() => {
+    if (!shown) return
+    const t = setTimeout(() => setShown(0), 1400)
+    return () => clearTimeout(t)
+  }, [shown])
+  return (
+    <div className="rr-copy-wrap">
+      {shown > 0 && <span key={shown} className="rr-copied" role="status">Code copied!</span>}
+      <button className="rd-btn wide" onClick={() => void navigator.clipboard?.writeText(code).then(() => setShown(Date.now()))}>Copy</button>
+    </div>
+  )
+}
+
 function RoomTeams({ lobby, arena }: { lobby: LobbyInfo; arena: OnlineArena | null }) {
   const host = lobby.you === lobby.host && !lobby.quick
   const team = (t: 'player' | 'enemy', label: string) => {
     const seats = lobby.seats.map((s, i) => ({ ...s, i })).filter((s) => s.team === t)
     return (
       <div className={`room-team ${t === 'player' ? 'one' : 'two'}`}>
-        <b className="room-team-name">{label}</b>
+        <div className="room-team-head">
+          <b className="room-team-name">{label}</b>
+          {!lobby.quick && lobby.seats[lobby.you]?.team !== t && seats.length < TEAM_MAX && (
+            <button className="small" onClick={() => arena?.switchTeam()}>
+              Join team
+            </button>
+          )}
+        </div>
         {seats.map((s) => (
           <div key={s.i} className={`room-seat ${s.here ? '' : 'away'} ${s.i === lobby.you ? 'mine' : ''}`}>
             {/* Everyone by the name the others see (Nov 26); yours is the outlined seat (Nov 28: no "You" tag,
@@ -2235,12 +2301,7 @@ function RoomTeams({ lobby, arena }: { lobby: LobbyInfo; arena: OnlineArena | nu
             </span>
           </div>
         ))}
-        {!seats.length && <span className="sub-line">Empty</span>}
-        {!lobby.quick && lobby.seats[lobby.you]?.team !== t && seats.length < TEAM_MAX && (
-          <button className="small" onClick={() => arena?.switchTeam()}>
-            Join this team
-          </button>
-        )}
+        {!lobby.quick && Array.from({ length: TEAM_MAX - seats.length }, (_, k) => <div key={`open${k}`} className="room-seat open">Open seat</div>)}
       </div>
     )
   }
