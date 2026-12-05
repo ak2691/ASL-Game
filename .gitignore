@@ -1,10 +1,3 @@
-# Private planning docs (kept local, not pushed)
-Overview.md
-Tech Stack.md
-Recognition.md
-UI Design.md
-Future Plans.md
-
 # Local Claude Code config (preview server launch settings)
 .claude/
 
@@ -14,13 +7,8 @@ strokes-*.json
 # raw sound downloads (picks live in apps/web/public/sfx)
 sfx_source/
 
-# Claude Code project notes (local only)
-CLAUDE.md
-
 # Secrets: database URL, OAuth keys (an example with no secrets is server/.env.example)
 .env
 .env.*
 !.env.example
 
-plans/sequences.md
-deploy/CDN-and-safety.md
